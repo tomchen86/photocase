@@ -20,6 +20,8 @@ struct ViewerScreen: View {
 
         /// Whether the details have no room beside the photo.
         private var areBelow: Bool { width == .compact && tallness == .regular }
+    #else
+        @Environment(\.colorScheme) private var colorScheme
     #endif
 
     var body: some View {
@@ -83,7 +85,11 @@ struct ViewerScreen: View {
                 if let drawing = model.drawing(of: viewer.photo) {
                     FileMessage(model: model, photo: viewer.photo, kind: drawing.kind).zIndex(1)
                 }
-                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(Self.fading) }
+                #if os(macOS)
+                    surroundings(viewer).zIndex(1).transition(Self.fading)
+                #else
+                    if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(Self.fading) }
+                #endif
             }
         }
         // The first one decides, where closing the viewer changes the others too.
@@ -109,21 +115,12 @@ struct ViewerScreen: View {
                 ViewerBar(model: model, viewer: viewer)
                     // Of a high sheet with the details, only their upper edges would stand out.
                     .opacity(sheet > 0 && detent == .large ? 0 : 1)
-                Spacer()
-            #else
-                HStack {
-                    side(.previous, "chevron.left", to: viewer.previous)
-                    Spacer()
-                    side(.next, "chevron.right", to: viewer.next)
-                }
-                .frame(maxHeight: .infinity)
             #endif
-            Messages(model: model)
+            Spacer(minLength: 0)
+            if !viewer.isAlone { Messages(model: model) }
             if sheet == 0 {
-                if let playback = state.playback, !playback.zoomsItself {
-                    VideoControls(model: model, viewer: viewer, playback: playback).padding(.horizontal, 16)
-                }
-                if viewer.showsRow { PhotoRow(model: model) }
+                controls(viewer)
+                if !viewer.isAlone, viewer.showsRow { PhotoRow(model: model) }
                 #if os(iOS)
                     ViewerTools(model: model).padding(.top, 6)
                 #endif
@@ -133,8 +130,32 @@ struct ViewerScreen: View {
             .padding(.bottom, sheet == 0 ? BarIcon.edge : sheet + 34)
             .ignoresSafeArea(.container, edges: .bottom)
         #else
-            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, viewer.isAlone ? 28 : 6)
+            // Not above what is below the photo: they would go from under the pointer each time a video follows a photo.
+            .background {
+                if !viewer.isAlone {
+                    HStack {
+                        side(.previous, "chevron.left", to: viewer.previous)
+                        Spacer()
+                        side(.next, "chevron.right", to: viewer.next)
+                    }
+                }
+            }
+            .environment(\.colorScheme, viewer.isAlone ? .dark : colorScheme)
         #endif
+    }
+
+    /// They keep their room while they are hidden, so that nothing around them moves.
+    @ViewBuilder private func controls(_ viewer: Viewer) -> some View {
+        if let playback = state.playback {
+            VideoControls(model: model, viewer: viewer, playback: playback)
+                .padding(.horizontal, 16)
+                .opacity(viewer.showsControls ? 1 : 0)
+                .allowsHitTesting(viewer.showsControls)
+                .accessibilityHidden(!viewer.showsControls)
+                .animation(.easeOut(duration: 0.2), value: viewer.showsControls)
+        }
     }
 
     /// How much of the photo the details cover on an iPhone.
@@ -369,6 +390,9 @@ struct ViewerButtons: View {
                 CommandButton(model: model, command: .smaller, symbol: "minus.magnifyingglass")
                 CommandButton(model: model, command: .actualSize, symbol: "1.magnifyingglass")
                 CommandButton(model: model, command: .playPause, symbol: "playpause")
+                CommandButton(model: model, command: .skipBack, symbol: "gobackward")
+                CommandButton(model: model, command: .skipForward, symbol: "goforward")
+                CommandButton(model: model, command: .loop, symbol: "repeat")
                 #if os(macOS)
                     CommandButton(model: model, command: .row, symbol: "rectangle.bottomthird.inset.filled")
                 #endif

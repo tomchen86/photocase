@@ -1,9 +1,10 @@
-import AVKit
+import AVFoundation
 import Combine
+import PhotocaseAppModel
 import SwiftUI
 
-/// The video that is open, for the app's own controls and for the stage.
-@MainActor @Observable class Playback {
+/// The video that is open, for its controls, the stage, and the model, which goes back and on in it.
+@MainActor @Observable class Playback: VideoPlayer {
     /// In seconds.
     fileprivate(set) var time = 0.0
     fileprivate(set) var length = 0.0
@@ -12,18 +13,19 @@ import SwiftUI
     /// The size of the picture in pixels, once there is one to see.
     @ObservationIgnored var hasPicture: (CGSize) -> Void = { _ in }
     @ObservationIgnored var hasFailed: () -> Void = {}
-    /// The video came to its end, or the system or its controls let it play or stopped it (VIEWER-27.1).
+    /// The video came to its end, or the system let it play or stopped it (VIEWER-27.1).
     @ObservationIgnored var hasChanged: (_ isPlaying: Bool) -> Void = { _ in }
     @ObservationIgnored fileprivate(set) var isPlaying = false
     @ObservationIgnored fileprivate(set) var isMuted = true
+    /// Whether it begins again at its end, without a stop.
+    @ObservationIgnored fileprivate(set) var loops = false
 
     fileprivate init(view: PlatformView) {
         self.view = view
         view.isHidden = true
     }
 
-    /// At its end it plays from the start again.
-    func play(_ isPlaying: Bool, isMuted: Bool) {}
+    func play(_ isPlaying: Bool, isMuted: Bool, loops: Bool) {}
     func seek(to time: Double) {}
     /// Nothing of it is seen or heard any more.
     func stop() { view.removeFromSuperview() }
@@ -37,24 +39,14 @@ import SwiftUI
         hasChanged(isPlaying)
     }
 
-    /// The point of the stage around which the video grows, for a view that zooms by itself.
-    @ObservationIgnored var anchor: CGPoint?
-    /// Whether the view stays as large as the window and zooms the video in it.
-    var zoomsItself: Bool { false }
-    /// - Parameters:
-    ///   - frame: Where all of the video is, in the page.
-    ///   - window: The stage, in the page.
-    func place(_ frame: CGRect, window: CGRect) { view.frame = frame }
-
-    fileprivate var isAtEnd: Bool { length > 0 && time >= length - 0.05 }
+    fileprivate var isAtEnd: Bool { length > 0 && time >= length }
 }
 
 // MARK: - The system's player
 
-/// A video that the system plays. On a Mac with the system's controls: `AVPlayerView` can be zoomed under them. On an
-/// iPhone and an iPad those of the system grow with the video, off the screen (VIEWER-21.1).
+/// A video that the system plays, without the controls of the system, which would grow with it (VIEWER-21.2).
 final class SystemPlayback: Playback {
-    @ObservationIgnored private let player: AVPlayer
+    @ObservationIgnored private let player: AVQueuePlayer
     @ObservationIgnored private var observers: Set<AnyCancellable> = []
     @ObservationIgnored private var clock: Any?
     /// Where a finger wants to be while the player is still on its way to another moment.
@@ -72,19 +64,25 @@ final class SystemPlayback: Playback {
             url: file,
             options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
         let item = AVPlayerItem(asset: asset)
-        player = AVPlayer(playerItem: item)
+        player = AVQueuePlayer(playerItem: item)
         player.allowsExternalPlayback = false
         player.actionAtItemEnd = .pause
-        let view = PlayerView()
-        view.player = player
-        super.init(view: view)
+        super.init(view: VideoSurface(player))
         item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
             MainActor.assumeIsolated { self?.has(status) }
         }.store(in: &observers)
-        NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
-            .receive(on: DispatchQueue.main).sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.changed(false) }
+        // A picture can be ready before the length is known.
+        item.publisher(for: \.duration).receive(on: DispatchQueue.main).sink { [weak self] duration in
+            MainActor.assumeIsolated { self?.length = duration.isNumeric ? duration.seconds : 0 }
+        }.store(in: &observers)
+        NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
+            .map { ($0.object as? AVPlayerItem).map(ObjectIdentifier.init) }
+            .receive(on: DispatchQueue.main).sink { [weak self] item in
+                MainActor.assumeIsolated { self?.hasEnded(item) }
             }.store(in: &observers)
+        player.publisher(for: \.currentItem).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.queueNextRound() }
+        }.store(in: &observers)
         // Not at once: where the app itself stops it and plays it on, the player can stop once more for a moment.
         player.publisher(for: \.rate).dropFirst().debounce(for: .milliseconds(200), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -96,7 +94,7 @@ final class SystemPlayback: Playback {
         clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) {
             [weak self] time in
             MainActor.assumeIsolated {
-                guard let self, !self.isSeeking else { return }
+                guard let self, self.isPlaying, !self.isSeeking, time.isNumeric else { return }
                 self.time = time.seconds
             }
         }
@@ -106,17 +104,41 @@ final class SystemPlayback: Playback {
         guard let item = player.currentItem else { return }
         if status == .failed { hasFailed() }
         guard status == .readyToPlay else { return }
-        length = item.duration.isNumeric ? item.duration.seconds : 0
         view.isHidden = false
         if item.presentationSize.width > 0 { hasPicture(item.presentationSize) }
     }
 
-    override func play(_ isPlaying: Bool, isMuted: Bool) {
+    /// Has the next round of a video that loops ready before this one is over: from its end back to its start the player
+    /// takes more than a tenth of a second, which a person sees. Not for one that is paused, which would go on to it.
+    private func queueNextRound() {
+        let (items, hasNext) = (player.items(), loops && isPlaying)
+        if hasNext, items.count == 1 {
+            player.insert(AVPlayerItem(asset: items[0].asset), after: items[0])
+        } else if !hasNext {
+            for item in items.dropFirst() { player.remove(item) }
+        }
+        player.actionAtItemEnd = player.items().count > 1 ? .advance : .pause
+    }
+
+    private func hasEnded(_ item: ObjectIdentifier?) {
+        // The next round is under way. Otherwise one that is paused stays where a person brought it.
+        guard item == player.currentItem.map(ObjectIdentifier.init), player.actionAtItemEnd == .pause, isPlaying,
+            !isSeeking || isAtEnd
+        else { return }
+        if loops { return seek(to: 0) }
+        time = length
+        changed(false)
+    }
+
+    override func play(_ isPlaying: Bool, isMuted: Bool, loops: Bool) {
         (self.isMuted, player.isMuted) = (isMuted, isMuted)
-        guard isPlaying != self.isPlaying else { return }
-        self.isPlaying = isPlaying
-        if isPlaying, isAtEnd { seek(to: 0) }
-        if isPlaying { player.play() } else { player.pause() }
+        let changesPlay = isPlaying != self.isPlaying
+        (self.isPlaying, self.loops) = (isPlaying, loops)
+        queueNextRound()
+        guard changesPlay else { return }
+        guard isPlaying else { return player.pause() }
+        // At its end it would stop again at once. `seek` lets it play as soon as it is at its start.
+        if isAtEnd { seek(to: 0) } else { player.play() }
     }
 
     override func seek(to time: Double) {
@@ -125,81 +147,53 @@ final class SystemPlayback: Playback {
         guard !isSeeking else { return }
         isSeeking = true
         Task {
-            while let next = wanted {
+            while let next = wanted, let item = player.currentItem {
                 wanted = nil
-                await player.seek(
-                    to: CMTime(seconds: next, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                // Rounding down at the end can leave it a fraction of a frame short.
+                let target =
+                    next == length && length > 0 ? item.duration : CMTime(seconds: next, preferredTimescale: 600)
+                await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
             }
             isSeeking = false
+            // It stood at its end, or came to it just before.
+            if isPlaying, !isAtEnd, player.rate == 0, player.currentItem != nil { player.play() }
         }
     }
-
-    #if os(macOS)
-        override var zoomsItself: Bool { true }
-
-        override func place(_ frame: CGRect, window: CGRect) {
-            let seen = frame.intersection(window)
-            guard let view = view as? PlayerView, seen.width > 0, seen.height > 0 else { return }
-            if view.frame != seen { view.frame = seen }
-            let magnification = max(1, 1 / min(seen.width / frame.width, seen.height / frame.height))
-            guard abs(view.magnification - magnification) > 0.001 else { return }
-            let middle = CGPoint(x: window.midX, y: window.midY)
-            let point = anchor.map { CGPoint(x: $0.x + window.minX, y: $0.y + window.minY) } ?? middle
-            // The system's view counts from its lower end.
-            view.setMagnification(
-                magnification, centeredAt: CGPoint(x: point.x - seen.minX, y: seen.maxY - point.y))
-        }
-    #endif
 
     override func stop() {
         observers = []
         if let clock { player.removeTimeObserver(clock) }
         clock = nil
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        player.removeAllItems()
         super.stop()
     }
 }
 
-#if os(macOS)
-    /// The system's view of a video, with its controls.
-    final class PlayerView: AVPlayerView {
-        init() {
-            super.init(frame: .zero)
-            controlsStyle = .floating
-            allowsPictureInPicturePlayback = false
-            showsFullScreenToggleButton = false
-            showsSharingServiceButton = false
-            updatesNowPlayingInfoCenter = false
-            allowsVideoFrameAnalysis = false
-        }
-
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-        /// Whether one of the system's controls is there, and not only the video.
-        func hasControl(at point: NSPoint) -> Bool {
-            var view = superview.flatMap { hitTest($0.convert(point, from: nil)) }
-            while let one = view, one !== self {
-                if one is NSControl { return true }
-                view = one.superview
-            }
-            return false
-        }
+/// The fingers and the pointer are for the stage.
+private final class VideoSurface: PlatformView {
+    init(_ player: AVPlayer) {
+        super.init(frame: .zero)
+        #if os(macOS)
+            wantsLayer = true
+            layerContentsRedrawPolicy = .never
+        #else
+            isUserInteractionEnabled = false
+        #endif
+        (layer as? AVPlayerLayer)?.player = player
+        (layer as? AVPlayerLayer)?.videoGravity = .resize
     }
-#else
-    private final class PlayerView: UIView {
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    #if os(macOS)
+        /// The view's own one. A layer that a view is only given moves and grows with an animation of its own.
+        override func makeBackingLayer() -> CALayer { AVPlayerLayer() }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    #else
         override class var layerClass: AnyClass { AVPlayerLayer.self }
-
-        var player: AVPlayer? {
-            get { (layer as? AVPlayerLayer)?.player }
-            set {
-                (layer as? AVPlayerLayer)?.player = newValue
-                (layer as? AVPlayerLayer)?.videoGravity = .resize
-                isUserInteractionEnabled = false
-            }
-        }
-    }
-#endif
+    #endif
+}
 
 // MARK: - The system's web engine
 
@@ -212,6 +206,8 @@ final class WebPlayback: Playback {
     /// How often it may still be told where to begin. While the engine loads, it lets that pass now and then, and in some
     /// files it cannot go anywhere.
     @ObservationIgnored private var tries = 20
+    /// An answer from before a seek or a change of play no longer says where the video is.
+    @ObservationIgnored private var revision = 0
 
     init(_ file: URL, from begin: Double) {
         web = WebVideoView(file, from: begin)
@@ -228,30 +224,37 @@ final class WebPlayback: Playback {
 
     /// Asks the page where the video is. The page itself has no script.
     private func look() async {
-        let wasPlaying = isPlaying
+        let before = revision
         guard
             let answer = await web.ask(
-                "[v.currentTime, v.duration || 0, v.videoWidth, v.videoHeight, +!!v.error, +v.paused, +v.seeking]"),
-            !Task.isCancelled
+                "[v.currentTime, Number.isFinite(v.duration) ? v.duration : 0, v.videoWidth, v.videoHeight,"
+                    + " +!!v.error, +v.paused, +v.seeking, +v.ended]"
+            ),
+            !Task.isCancelled, before == revision
         else { return }
-        length = answer[1].isFinite ? answer[1] : 0
+        length = answer[1]
         if answer[4] == 1 { return fail() }
         if hasSize {
-            if tries > 0, answer[6] == 1 || answer[0] < time - 0.5 {
+            if answer[6] == 1 { return }
+            if tries > 0, answer[0] < time - 0.5 {
                 tries -= 1
-                if answer[6] == 0 { seek(to: time) }
-            } else {
-                (time, tries) = (answer[0], 0)
+                return seek(to: time)
             }
-            // Unless the page was told something else since it was asked.
-            if wasPlaying == isPlaying { changed(answer[5] == 0 && !isAtEnd) }
+            (time, tries) = (answer[0], 0)
+            // The engine can stand at the end, and still say that it plays.
+            if loops, isPlaying, isAtEnd { return seek(to: 0) }
+            // Near the end it still plays, also where it will begin again.
+            let ended = !loops && answer[7] == 1
+            if ended, length > 0 { time = length }
+            changed(answer[5] == 0 && !ended)
         } else if answer[2] > 0 {
             hasSize = true
             view.isHidden = false
             hasPicture(CGSize(width: answer[2], height: answer[3]))
             // The engine can begin at the start, whatever the page says.
-            if answer[0] < time { seek(to: time) }
-            apply()
+            if isPlaying, isAtEnd { time = 0 }
+            if answer[0] != time { seek(to: time) } else { tries = 0 }
+            apply(changingPlay: true)
         }
     }
 
@@ -260,21 +263,27 @@ final class WebPlayback: Playback {
         hasFailed()
     }
 
-    override func play(_ isPlaying: Bool, isMuted: Bool) {
-        guard (isPlaying, isMuted) != (self.isPlaying, self.isMuted) else { return }
-        (self.isPlaying, self.isMuted) = (isPlaying, isMuted)
-        if hasSize { apply() }
+    override func play(_ isPlaying: Bool, isMuted: Bool, loops: Bool) {
+        guard (isPlaying, isMuted, loops) != (self.isPlaying, self.isMuted, self.loops) else { return }
+        let changingPlay = self.isPlaying != isPlaying
+        (self.isPlaying, self.isMuted, self.loops) = (isPlaying, isMuted, loops)
+        if !hasSize { return }
+        if changingPlay, isPlaying, isAtEnd { seek(to: 0) }
+        apply(changingPlay: changingPlay)
     }
 
-    private func apply() {
-        // The engine goes back to the start by itself where the video is at its end.
-        if isPlaying, isAtEnd { time = 0 }
-        web.tell("v.muted = \(isMuted); \(isPlaying ? "v.play().catch(() => 0)" : "v.pause()")")
+    private func apply(changingPlay: Bool) {
+        revision += 1
+        // One that is paused would go from its end to its start too.
+        var words = "v.muted = \(isMuted); v.loop = \(loops && isPlaying);"
+        if changingPlay { words += isPlaying ? "v.play().catch(() => 0)" : "v.pause()" }
+        web.tell(words)
     }
 
     override func seek(to time: Double) {
         self.time = time
-        web.tell("v.currentTime = \(time)")
+        revision += 1
+        if hasSize { web.tell("v.currentTime = \(time)") }
     }
 
     override func stop() {

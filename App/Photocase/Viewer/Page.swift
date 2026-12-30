@@ -115,7 +115,10 @@ import SwiftUI
         self.playback = playback
         playback.hasPicture = { [weak self] in self?.has($0) }
         playback.hasFailed = { [weak self] in self?.has(nil) }
-        playback.hasChanged = { [weak model] in model?.setPlaying($0) }
+        playback.hasChanged = { [weak self] isPlaying in
+            guard let self, model.viewer?.photo == photo, isOpen else { return }
+            if isPlaying { model.setPlaying(true) } else { model.videoStopped() }
+        }
         view.addSubview(playback.view)
     }
 
@@ -143,6 +146,7 @@ import SwiftUI
     /// Goes back to the thumbnail.
     private func clear() {
         playing?.cancel()
+        if model.player === playback { model.player = nil }
         playback?.stop()
         (playing, playback) = (nil, nil)
         picture.clear()
@@ -169,7 +173,7 @@ import SwiftUI
         view.round(radius)
         let whole = CGRect(origin: .zero, size: frame.size).filled(by: shape)
         picture.frame = whole
-        playback?.place(whole, window: window.offsetBy(dx: -frame.minX, dy: -frame.minY))
+        playback?.view.frame = whole
         picture.showTiles(seen(in: window))
     }
 

@@ -144,7 +144,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 ### Requirement: EDITING-8.1 Rating with the keys
 
-The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.3) go on, as a swipe does.
+The app SHALL have, beside the commands of VIEWER-16.2, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.3) go on, as a swipe does.
 
 #### Scenario: keys
 

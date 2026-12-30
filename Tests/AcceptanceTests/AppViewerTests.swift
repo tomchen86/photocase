@@ -346,7 +346,7 @@ import Testing
     // MARK: - Only the photo
 
     @Test(arguments: [Surroundings.Device.iPad, .iPhone])
-    func VIEWER_7_1_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
+    func VIEWER_7_2_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
         try makePhotos("a.png")
         let app = try await open(device)
         try app.view("a.png")
@@ -371,7 +371,7 @@ import Testing
         #expect(try !app.view("a.png").isAlone)
     }
 
-    @Test func VIEWER_7_1_showsOnlyThePhotoInFullScreen() async throws {
+    @Test func VIEWER_7_2_showsOnlyThePhotoInFullScreen() async throws {
         try makePhotos("a.png", "b.png")
         let app = try await open(.mac)
         try app.view("a.png")
@@ -392,6 +392,8 @@ import Testing
         app.model.setFullScreen(true)
         let opened = try app.view("a.png")
         #expect(opened.isFullScreen && opened.isAlone)
+        app.model.movePointer()
+        #expect(app.model.viewer?.isAlone == true && app.model.viewer?.showsControls == false)
     }
 
     // MARK: - The details
@@ -556,9 +558,10 @@ import Testing
         .openPhoto: ("打開照片", "⌘↓"), .previous: ("上一張", "←"), .next: ("下一張", "→"), .details: ("資訊", "⌘I"),
         .larger: ("放大照片", "⌘+"), .smaller: ("縮小照片", "⌘−"), .actualSize: ("符合視窗／原始大小", "Z"),
         .playPause: ("播放／暫停", "⌥Space"), .row: ("顯示縮圖列", "⌥S"),
+        .skipBack: ("倒轉 5 秒", "⌥←"), .skipForward: ("快轉 5 秒", "⌥→"), .loop: ("循環播放", "⌥L"),
     ]
 
-    @Test func VIEWER_16_1_namesTheCommandsOfAnOpenPhoto() async throws {
+    @Test func VIEWER_16_2_namesTheCommandsOfAnOpenPhoto() async throws {
         try folder.image("a.png")
         try folder.fixture("phone.mov", to: "b.mov")
         try folder.image("c.png")
@@ -585,10 +588,12 @@ import Testing
             #expect(state.help != state.title && state.help.contains(expected.key), "\(command): \(state.help)")
         }
         app.model.perform(.next)
-        #expect(!app.model.state(of: .next).isEnabled && !app.model.state(of: .playPause).isEnabled)
+        for command in [Command.next, .playPause, .skipBack, .skipForward, .loop] {
+            #expect(!app.model.state(of: command).isEnabled, "\(command)")
+        }
     }
 
-    @Test func VIEWER_16_1_offersTheMenuOfTheGrid() async throws {
+    @Test func VIEWER_16_2_offersTheMenuOfTheGrid() async throws {
         try makePhotos("旅行/a.png")
         let app = try await open(.mac)
         app.model.show(.folder("旅行"))

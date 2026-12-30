@@ -76,7 +76,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.8 What the app keeps on the device
+### Requirement: BROWSE-3.9 What the app keeps on the device
 
 The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
@@ -87,6 +87,8 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 | whether a folder shows the photos of its subfolders | the device | yes |
 | whether restricted photos are hidden | the device | no |
 | whether the row of capsules is hidden in a wide window (FILTERBAR-3.2) | the device | no |
+| how many seconds `倒轉` and `快轉` go in a video (VIEWER-42.1) | the device | 5 |
+| whether a video begins again at its end (VIEWER-43.1) | the device | yes |
 | which sections of the sidebar and of `選集` are folded | the device | none |
 | whether the folders above the photos are folded, and whether the categories and tags there are (BROWSE-70.1) | the device | neither |
 | the order of the photos | each library | by date taken, the newest first |
@@ -101,8 +103,8 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 
 #### Scenario: an update of the app
 
-- **WHEN** a library is in the list, preferences are changed, the app's own file says neither whether the row of capsules is hidden nor how the folders are sorted, as one of an earlier version does not, and the app is started
-- **THEN** the library is open, each preference is as it was left, the row is there, and the folders are sorted by name
+- **WHEN** a library is in the list, preferences are changed, the app's own file says nothing of whether the row of capsules is hidden, how the folders are sorted, and how videos play, as one of an earlier version does not, and the app is started
+- **THEN** the library is open, each preference is as it was left, the row is there, the folders are sorted by name, and videos begin again at their end and go 5 seconds back and on
 
 #### Scenario: an order for each library
 
@@ -141,7 +143,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 ### Requirement: BROWSE-45.1 A device that cannot keep the switch is told of
 
-IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.8), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
+IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.9), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
 
 #### Scenario: a device without room
 
@@ -1250,7 +1252,7 @@ IF a save fails, THEN the app SHALL say that it was not finished and why, until 
 
 ### Requirement: BROWSE-33.3 Every command says what it does
 
-The app SHALL have the commands below with these names and keys on every device with a keyboard, also while a photo is open, but for `放大縮圖` and `縮小縮圖`, in whose place VIEWER-16.1 then has others, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
+The app SHALL have the commands below with these names and keys on every device with a keyboard, also while a photo is open, but for `放大縮圖` and `縮小縮圖`, in whose place VIEWER-16.2 then has others, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
 
 | Command | Key |
 |---|---|
@@ -1727,7 +1729,7 @@ WHILE a set is shown (BROWSE-66.1), the app SHALL show its pages, each as a phot
 
 ### Requirement: BROWSE-81.1 A person turns the stacks off and on
 
-The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `疊起套圖`, on at first, of use WHILE the library shows a set (BROWSE-66.1), SHALL have in the grid each page as a photo of its own as soon as it is off, and the stacks again as soon as it is on, and SHALL keep it as BROWSE-3.8 says.
+The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `疊起套圖`, on at first, of use WHILE the library shows a set (BROWSE-66.1), SHALL have in the grid each page as a photo of its own as soon as it is off, and the stacks again as soon as it is on, and SHALL keep it as BROWSE-3.9 says.
 
 #### Scenario: off and on
 

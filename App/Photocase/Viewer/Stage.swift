@@ -159,7 +159,7 @@ import SwiftUI
                 sound.giveBack(after: playback) { [weak self] in self?.play() }
             }
         #endif
-        playback?.play(isPlaying, isMuted: isMuted)
+        playback?.play(isPlaying, isMuted: isMuted, loops: model.viewer?.loops == true)
     }
 
     private func show(_ photo: PhotoPath) {
@@ -183,6 +183,7 @@ import SwiftUI
         if pages.isEmpty { for photo in sides.keys { show(photo) } }
         guard let open, let page = pages[open], window.width > 0 else { return }
         if state.playback !== page.playback { state.playback = page.playback }
+        if model.viewer?.photo == open { model.player = page.playback }
         if let size = page.size,
             model.zoom == nil || fitted?.photo != open || fitted?.size != size || fitted?.window != window
         {
@@ -232,11 +233,7 @@ import SwiftUI
             #endif
             return finishClosing()
         }
-        page.playback?.play(false, isMuted: true)
-        #if os(macOS)
-            // The system's controls would shrink with it.
-            (page.playback?.view as? PlayerView)?.controlsStyle = .none
-        #endif
+        page.playback?.play(false, isMuted: true, loops: false)
         view.show(name: nil, on: page.view)
         (closing, ticks) = (page, 0)
         behind.grid?.view.takeKeys()
@@ -246,9 +243,6 @@ import SwiftUI
     }
 
     #if os(macOS)
-        /// The system's view of the open video.
-        var video: PlayerView? { open.flatMap { pages[$0] }?.playback?.view as? PlayerView }
-
         /// The stage stands elsewhere in the window: a photo on its way goes on from where a person saw it.
         func shift(by way: CGPoint) {
             guard let flight else { return }
@@ -422,9 +416,7 @@ import SwiftUI
 
     /// How far the photo can be moved to each side.
     private func limits(_ page: Page) -> CGPoint {
-        guard let scale, let size = page.size?.scaled(by: scale), page.playback?.zoomsItself != true else {
-            return .zero
-        }
+        guard let scale, let size = page.size?.scaled(by: scale) else { return .zero }
         return CGPoint(x: max(0, (size.width - window.width) / 2), y: max(0, (size.height - window.height) / 2))
     }
 
@@ -443,7 +435,6 @@ import SwiftUI
             x: point.x + (before.midX - point.x) * growth - center.x,
             y: point.y + (before.midY - point.y) * growth - center.y)
         (scale, coast) = (zoom.scale, nil)
-        page.playback?.anchor = point
         middle = limited(middle, page)
         let after = place(of: page)
         let ways = [before.minX - after.minX, before.minY - after.minY, before.width - after.width]
@@ -484,11 +475,9 @@ import SwiftUI
         guard case .pinch(let from, let last) = hand, let open, let page = pages[open], let scale else { return }
         model.zoom(to: from * growth)
         let new = Rubber.scale(from * growth, from: model.zoom?.fitting ?? scale, to: AppModel.largestScale)
-        page.playback?.anchor = point
         middle = CGPoint(
             x: point.x + (middle.x + center.x - last.x) * new / scale - center.x,
             y: point.y + (middle.y + center.y - last.y) * new / scale - center.y)
-        if page.playback?.zoomsItself == true { middle = .zero }
         self.scale = new
         hand = .pinch(from: from, last: point)
         draw()

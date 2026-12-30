@@ -89,6 +89,14 @@ import Testing
         }
     }
 
+    @Test func ignoresAnUnknownSkipWithoutLosingTheOtherPreferences() throws {
+        try withFolder {
+            try Kept(stopsVideos: true, skip: 20).write(in: folder)
+            let kept = Kept.read(in: folder)
+            #expect(kept.skip == nil && kept.stopsVideos == true)
+        }
+    }
+
     @Test func givesNoSizeThatThereIsNot() throws {
         try withFolder {
             for (written, read) in [(-1, 0), (9, 4)] {

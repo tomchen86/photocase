@@ -98,7 +98,7 @@ public final class AppModel {
     public internal(set) var viewedPhotos: [PhotoPath] = []
     /// How large the open photo is. Nil until the view has told how large the picture and the window are.
     public internal(set) var zoom: Zoom?
-    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
+    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.2).
     public private(set) var isAway = false
     /// Whether the app has the sound of the device, for which the system stops the music of another app (VIEWER-25.1).
     ///
@@ -235,6 +235,13 @@ public final class AppModel {
     /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
     /// is there.
     @ObservationIgnored public var isGridMoving: (() -> Bool)?
+    /// Whether the pointer moved, or one of the commands of a video was used, within the last 3 seconds, and whether the
+    /// controls are held (VIEWER-41.1).
+    @ObservationIgnored var hasPointer = false
+    @ObservationIgnored var areControlsHeld = false
+    @ObservationIgnored var hidingControls: Task<Void, Never>?
+    /// The player of the open video. The view sets it for as long as there is one.
+    @ObservationIgnored public weak var player: (any VideoPlayer)?
     /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.2).
     @ObservationIgnored private var waitingForRest: Task<Void, Never>?
 
@@ -370,6 +377,7 @@ public final class AppModel {
             case .includeSubfolders: kept.withSubfolders
             case .hideRestricted: kept.hidesRestricted
             case .stackSets: stacksSets
+            case .loop: loops
             case .details: viewer?.details != nil
             case .row: viewer?.showsRow == true
             case .filter: tab == nil ? kept.hidesFilterBar != true : filterBar != nil
@@ -383,7 +391,8 @@ public final class AppModel {
         if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
             title: command.title(
-                isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite),
+                isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite,
+                skip: skipSeconds),
             help: help, key: command.key, isEnabled: isEnabled(command), isOn: isOn)
     }
 
@@ -426,7 +435,7 @@ public final class AppModel {
         case .row: return viewer?.isFullScreen == false && surroundings.device == .mac
         case .tags: return viewer?.canChange == true && surroundings.device != .mac
         case .actualSize: return zoom != nil
-        case .playPause: return isVideoOpen
+        case .playPause, .skipBack, .skipForward, .loop: return isVideoOpen
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
@@ -619,7 +628,12 @@ public final class AppModel {
         case .row: toggleRow()
         case .tags: goToTags()
         case .actualSize: showActualSize()
-        case .playPause: setPlaying(viewer?.isPlaying == false)
+        case .playPause:
+            setPlaying(viewer?.isPlaying == false)
+            movePointer()
+        case .skipBack: skip(by: -skipSeconds)
+        case .skipForward: skip(by: skipSeconds)
+        case .loop: setLoops(!loops)
         case .rate0: rate(0)
         case .rate1: rate(1)
         case .rate2: rate(2)
@@ -672,6 +686,22 @@ public final class AppModel {
     /// for another program to change something, is none of these.
     public func finishWork() async {
         await work.finish()
+    }
+
+    /// Whether a video begins again at its end (VIEWER-43.1).
+    var loops: Bool { kept.stopsVideos != true }
+
+    /// How many seconds `skipBack` and `skipForward` go.
+    public var skipSeconds: Int { kept.skip ?? 5 }
+
+    public func setSkipSeconds(_ seconds: Int) {
+        if Self.skipChoices.contains(seconds) { change { $0.skip = seconds } }
+    }
+
+    public func setLoops(_ loops: Bool) {
+        change { $0.stopsVideos = !loops }
+        showViewer()
+        movePointer()
     }
 
     /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in

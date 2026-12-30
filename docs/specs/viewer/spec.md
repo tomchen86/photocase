@@ -12,7 +12,7 @@ The scale of a photo is how many points wide one pixel of it is on the screen. I
 
 ### Requirement: VIEWER-1.1 A photo is opened from the grid
 
-WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.7), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.7), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.2), and without its details.
 
 #### Scenario: each way
 
@@ -164,9 +164,9 @@ The app SHALL show a photo, and a video, at first at the scale at which all of i
 - **THEN** each has the scale that fits it
 - **AND** where the window gets another size, a photo that was not zoomed fits the new one, and a zoomed one keeps its scale, or gets the one that fits where that is larger
 
-### Requirement: VIEWER-7.1 Only the photo
+### Requirement: VIEWER-7.2 Only the photo
 
-WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
+WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, over a video its controls as VIEWER-41.1 says, and what the app says of a file that it cannot show or that comes (VIEWER-12.1, VIEWER-13.2), in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
 
 #### Scenario: taps
 
@@ -181,6 +181,7 @@ WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide it
 - **AND** `資訊` and `顯示縮圖列` cannot be used there
 - **AND** out of full screen, the buttons are there, and the details where they were open before
 - **AND** a photo that is opened in a window that is in full screen already is alone too
+- **AND** where it is a video, its controls come when the pointer moves over it, and nothing else does
 
 ### Requirement: VIEWER-8.1 What the details say
 
@@ -344,7 +345,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 - **WHEN** a photo is opened on a Mac, ⌥S is pressed, the photo is closed, and another one is opened
 - **THEN** the row is hidden at first, and is there after ⌥S and also for the second photo
 
-### Requirement: VIEWER-16.1 The commands of an open photo
+### Requirement: VIEWER-16.2 The commands of an open photo
 
 The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.7), without `打開`, and always with `在資料夾中顯示`.
 
@@ -356,6 +357,8 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 | `放大照片`, `縮小照片`, in the place of `放大縮圖` and `縮小縮圖` | ⌘+, ⌘− | a photo is open whose scale can grow, or shrink |
 | `符合視窗／原始大小` | Z | a photo is open and drawn |
 | `播放／暫停` | ⌥Space | a video is open that can be played |
+| `倒轉 5 秒`, `快轉 5 秒`, with the number that the person has chosen (VIEWER-42.1) | ⌥←, ⌥→ | a video is open that can be played |
+| `循環播放`, a switch (VIEWER-43.1) | ⌥L | a video is open that can be played |
 | `顯示縮圖列` | ⌥S | a photo is open on a Mac, and not in full screen |
 
 #### Scenario: what each says
@@ -405,9 +408,24 @@ WHILE a photo or a video is open, the app SHALL follow the fingers as the table 
 - **THEN** each row holds in the frames, and the point under the fingers is never more than 8 points away from them while a photo is zoomed
 - **AND** a photo of 6000 x 4000 pixels with black and white lines, each one pixel wide, has the single lines in a screenshot at the largest scale
 
-### Requirement: VIEWER-21.1 (manual) Videos play as the system plays them
+### Requirement: VIEWER-21.2 (manual) Every video has the same controls
 
-WHILE a video is open, the app SHALL give it the system's controls, or its own that look like them where the system's cannot stay on the screen at their size and work while the video is zoomed, SHALL play on while it is zoomed, moved, or the details open, SHALL let the page in which a WebM plays load and run nothing but that file, and SHALL let nothing of a video be seen or heard once its photo is not open any more, or outside the app: no picture in picture, no AirPlay, and no name or picture on the lock screen.
+WHILE a video is open, the app SHALL give it the controls of the table, which are the app's own and the same for every video, on every device, and in and out of full screen, SHALL have them low over the video, all of them on the screen, at the same size, and of use also while it is zoomed, SHALL let a video that begins again at its end (VIEWER-43.1) do so without a stop that a person sees, SHALL play on while it is zoomed, moved, or the details open, SHALL let the page in which a WebM plays load and run nothing but that file, and SHALL let nothing of a video be seen or heard once its photo is not open any more, or outside the app: no picture in picture, no AirPlay, and no name or picture on the lock screen.
+
+| Row | From left to right |
+|---|---|
+| the upper one | the loudspeaker (`打開聲音` or `關掉聲音`) at the left; in the middle `倒轉`, `播放` or `暫停`, and `快轉`, the first and the last with the number of seconds in their symbol; at the right `循環播放`, which shows whether it is on |
+| the lower one | the time, the line (`位置`), and the time that is left |
+
+#### Scenario: a MOV, an MP4, and a WebM
+
+- **WHEN** each is opened on a Mac, in a window and in full screen, and on an iPhone and an iPad
+- **THEN** each has the same controls, and none has a control of the system's
+
+#### Scenario: from the end to the start
+
+- **WHEN** a video with a counter in its picture plays past its end with `循環播放` on, and the screen is recorded
+- **THEN** no picture stands for longer than 0.1 seconds there, and the controls do not come by themselves
 
 #### Scenario: zoomed
 
@@ -420,18 +438,74 @@ WHILE a video is open, the app SHALL give it the system's controls, or its own t
 - **THEN** it plays, and nobody asks for that address
 - **AND** nobody does either where a file with the name of a WebM is a page of HTML that shows a picture from that address, which the app says it cannot play
 
+### Requirement: VIEWER-41.1 When the controls of a video are there
+
+WHILE a video that can be played is open on a Mac, in and out of full screen, the app SHALL show its controls once the pointer moves over the photo, or a person uses `播放／暫停`, `倒轉`, `快轉`, or `循環播放`, and SHALL hide them 3 seconds after the last of these, also where the video is paused, but not WHILE the pointer is on them, a menu of theirs is open, a button of theirs has the keys, or VoiceOver is on; WHEN the video comes to its end and does not begin again, or the system stops it, SHALL show them without being asked, until it plays on or another photo is open; and on an iPhone and an iPad SHALL show and hide them with the other buttons (VIEWER-7.2).
+
+#### Scenario: the pointer
+
+- **WHEN** a MOV, and then a WebM, is opened on a Mac, once in a window and once in full screen, the pointer moves over it, moves again 2 seconds later, and then stands still
+- **THEN** the controls are not there at first, are there from the first movement on, and are gone 3 seconds after the second one
+- **AND** it is the same where the video is paused
+- **AND** where the pointer stands still on the controls, or a menu of theirs is open, they stay, and are gone 3 seconds after it has left them, or the menu is closed
+
+#### Scenario: a video that has ended
+
+- **WHEN** `循環播放` is off, a video plays to its end in full screen, and nobody moves the pointer
+- **THEN** the controls come, with `播放`, and are still there a minute later
+- **AND** they are gone 3 seconds after ⌥Space, which plays the video from the start
+
+#### Scenario: with a key
+
+- **WHEN** ⌥→ or ⌥L is pressed while the pointer stands still
+- **THEN** the controls are there for 3 seconds
+
+### Requirement: VIEWER-42.1 Some seconds back and on
+
+WHEN a person uses `倒轉` or `快轉`, the app SHALL go back or on in the video by the seconds that they have chosen, for each press from where the one before it leads, but not past the start or the end, and SHALL leave it paused or playing, but where one that plays comes to its end by this, SHALL do what VIEWER-43.1 says; SHALL go on without an end where the length is not known, and do nothing where the video cannot be played yet; and SHALL let them choose 5, 10, 15, or 30 seconds, 5 at first, in the menu that a right click or a long press on either button opens, for both buttons and every video, and show the number in both.
+
+#### Scenario: from several places
+
+- **WHEN** a video of 60 seconds is where the row says, and a button for 5 seconds is pressed
+- **THEN** it is then as the row says
+
+| Where | `循環播放` | Pressed | Then |
+|---|---|---|---|
+| at 20, plays | on | `快轉` | at 25, plays |
+| at 20, paused | on | `倒轉` | at 15, paused |
+| at 20, plays | on | `快轉`, four times at once | at 40, plays |
+| at 3, plays | on | `倒轉` | at 0, plays |
+| at 57, plays | on | `快轉` | at 0, plays |
+| at 57, plays | off | `快轉` | at its end, and stops there, with its controls (VIEWER-41.1) |
+| at 57, paused | on | `快轉` | at its end, paused |
+| at its end, stopped | off | `倒轉` | at 55, paused |
+
+#### Scenario: other seconds
+
+- **WHEN** 15 is chosen in the menu of `快轉`, and → is pressed, so that another video is open
+- **THEN** both buttons and both commands say 15, and go 15 seconds, also in that video, and after the app was started again
+
+### Requirement: VIEWER-43.1 A video begins again at its end
+
+WHILE `循環播放` is on, as it is at first, the app SHALL play each video on from its start when it comes to its end, and WHILE it is off, SHALL stop it there, with its last picture, and play it from the start when a person plays it on; and WHEN they turn it on or off, SHALL change nothing else in the video, and keep this for every video (BROWSE-3.9).
+
+#### Scenario: on, and off
+
+- **WHEN** `a.mov` plays, ⌥L is pressed, and → is pressed, so that `b.webm` is open
+- **THEN** `a.mov` plays on, and `b.webm` stops at its end, and so does each video after the app was started again, until `循環播放` is turned on
+
 ### Requirement: VIEWER-22.3 (manual) An open photo for everybody
 
 The app SHALL let the text of the details and of the messages of an open photo grow with the size that the person has set, SHALL name each button, the photo, and each picture of the row for assistive technology, SHALL show for each button that is only an icon its text under the resting pointer, and SHALL have the commands of an open photo in these places.
 
 | Place | Commands |
 |---|---|
-| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
+| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.2 offers |
 | beside it on a Mac | `上一張`, `下一張` |
 | below it on a Mac | the row of small pictures |
 | above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |
 | below it there | the row of small pictures, and under it a bar with `分享…` at the left, and `加入喜好項目`, `資訊`, and `標籤` (VIEWER-36.1) together in the middle |
-| the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
+| the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.2 |
 
 #### Scenario: on each kind of device
 
@@ -644,7 +718,7 @@ WHEN a person chooses `標籤` while a photo is open on an iPhone or an iPad, th
 
 ### Requirement: VIEWER-37.1 (manual) Everything around an open photo has its room
 
-WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
+WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.2).
 
 #### Scenario: on each kind of device
 
