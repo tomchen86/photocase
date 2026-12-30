@@ -55,7 +55,7 @@
         fileprivate private(set) lazy var slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
         /// Where that finger came down. The way that the system tells begins only once it has moved a little.
         fileprivate var startOfSlide = CGPoint.zero
-        /// A press while ⌘ or ⇧ is held on a keyboard.
+        /// A press while ⌘ or ⇧ is held on a keyboard, or while the size changes, when no photo is where its cell is.
         fileprivate private(set) lazy var pressWithKeys = UITapGestureRecognizer(
             target: self, action: #selector(pressedWithKeys))
 
@@ -84,6 +84,9 @@
             sign.addAction(
                 UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
             refreshControl = sign
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (grid: GridView, _) in
+                grid.controller?.zoom.change()
+            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -114,6 +117,8 @@
         var insets: UIEdgeInsets { adjustedContentInset }
         var pixels: CGFloat { traitCollection.displayScale }
         var pictures: CALayer { layer }
+        /// What is behind the photos.
+        var ground: CGColor { UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor }
         var isOnScreen: Bool { window != nil }
         /// Also while the menu of a photo is open, which stays where that photo was.
         var isMoving: Bool { isDragging || isDecelerating || isMenuOpen }
@@ -140,14 +145,21 @@
         /// How far the bars reach into it from above.
         var covered: CGFloat { max(bars.top, insets.top) }
 
-        func makeRoom() {
-            guard let placing = controller?.placing else { return }
+        private func roomAtTop(of plan: GridPlan) -> CGFloat {
             // Not by what is left of the screen: the keyboard comes and goes.
-            let isFull = placing.plan.height > viewport.height
+            let isFull = plan.height > viewport.height
             // The line under the title of a tab ends where the bar does.
-            let new = (top: !beginsAtEdge ? bars.top : isFull ? 0 : bars.top + 8, bottom: bars.bottom)
-            // It must not scroll while it is drawn larger or smaller, and is laid out once more after that.
-            guard new != room, placing.zoom == nil else { return }
+            return !beginsAtEdge ? bars.top : isFull ? 0 : bars.top + 8
+        }
+
+        /// What `insets` has above a plan once the grid has that.
+        func insetAtTop(of plan: GridPlan) -> CGFloat { insets.top - room.top + roomAtTop(of: plan) }
+
+        func makeRoom() {
+            // It must not scroll while the zoom draws it, and is laid out once more after that.
+            guard let controller, controller.canMakeRoom else { return }
+            let new = (top: roomAtTop(of: controller.placing.plan), bottom: bars.bottom)
+            guard new != room else { return }
             let top = contentOffset
             var inset = contentInset
             inset.top += new.top - room.top
@@ -157,6 +169,20 @@
             // Under a finger the system would put it at its top for a moment.
             if isDragging { contentOffset = top }
             setNeedsLayout()
+        }
+
+        /// Shows everything that is no photo so strong.
+        func showTexts(_ strength: Double) {
+            for text in visibleCells + visibleSupplementaryViews(ofKind: GridPlacing.head) where text is HostingCell {
+                text.alpha = strength
+            }
+        }
+
+        func displayLink(target: Any, selector: Selector) -> CADisplayLink {
+            let link = CADisplayLink(target: target, selector: selector)
+            // As fast as the system scrolls.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+            return link
         }
 
         func layOutNow() {
@@ -218,6 +244,7 @@
         }
 
         @objc private func pressedWithKeys(_ finger: UITapGestureRecognizer) {
+            controller?.endZoom()
             guard let place = indexPathForItem(at: finger.location(in: self)),
                 let photo = controller?.photo(at: place)
             else { return }
@@ -238,12 +265,17 @@
                 controller?.pinch(to: fingers.scale, at: point(fingers.location(in: self)))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller?.endPinch()
+                controller?.endPinch(isCancelled: fingers.state != .ended)
             default: break
             }
         }
 
         override var canBecomeFirstResponder: Bool { true }
+
+        override func willMove(toWindow window: UIWindow?) {
+            super.willMove(toWindow: window)
+            if window == nil { controller?.viewLeavesWindow() }
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -326,7 +358,7 @@
         }
 
         func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty
+            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty || zoom.isOn
         }
     }
 
@@ -402,7 +434,10 @@
             let isPhoto = isPhoto(place)
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: isPhoto ? "photo" : "place", for: place)
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
-            if let cell = cell as? HostingCell { cell.show(tile(at: place)) }
+            if let cell = cell as? HostingCell {
+                cell.show(tile(at: place))
+                cell.alpha = wantedStrength
+            }
             return cell
         }
 
@@ -414,6 +449,7 @@
             // It lies over the photos, which can be pressed through it, but for the title of the folders.
             head.isUserInteractionEnabled = isHeadPressed(of: place.section)
             (head as? HostingCell)?.show(self.head(of: place.section))
+            head.alpha = wantedStrength
             return head
         }
 
@@ -421,6 +457,8 @@
             _ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
+            // The system may have made it while the texts still faded in.
+            if cell is HostingCell { cell.alpha = wantedStrength }
         }
 
         func collectionView(
@@ -547,7 +585,10 @@
     private final class HostingCell: UICollectionViewCell {
         func show(_ view: some View) {
             // The grid has given it its margins. The system would add the room beside the camera once more.
-            contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
+            contentConfiguration = UIHostingConfiguration {
+                view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea()
+            }
+            .margins(.all, 0)
         }
 
         /// What has gone under the bar is not pressed there. `covered` has the room of the sign too, while a refresh runs.

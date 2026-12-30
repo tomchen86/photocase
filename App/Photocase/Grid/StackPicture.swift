@@ -14,7 +14,7 @@ struct StackPicture: Hashable, Sendable {
 
     private struct Cache: @unchecked Sendable {
         // The system says that it can be used from any thread.
-        let pictures = NSCache<NSString, CGImage>()
+        let pictures = NSCache<NSString, Thumbnail>()
     }
 
     private static let cache = {
@@ -46,10 +46,10 @@ struct StackPicture: Hashable, Sendable {
     }
 
     /// The picture, where it was drawn not long ago.
-    var known: CGImage? { Self.cache.pictures.object(forKey: key(side)) }
+    var known: Thumbnail? { Self.cache.pictures.object(forKey: key(side)) }
 
     /// The same cards as they were drawn for smaller or larger cells.
-    var knownInAnotherSize: CGImage? {
+    var knownInAnotherSize: Thumbnail? {
         Self.sides.reversed().lazy.compactMap { Self.cache.pictures.object(forKey: key($0)) }.first
     }
 
@@ -63,7 +63,7 @@ struct StackPicture: Hashable, Sendable {
 
     /// Draws the picture. Nil where the task was cancelled.
     /// - Parameter symbols: Those of the cards, by their names, for each without a picture.
-    func image(symbols: [String: CGImage]) async -> CGImage? {
+    func picture(symbols: [String: CGImage]) async -> Thumbnail? {
         let isCancelled = Mutex(false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -76,7 +76,7 @@ struct StackPicture: Hashable, Sendable {
         }
     }
 
-    private func make(_ symbols: [String: CGImage], _ isCancelled: () -> Bool) -> CGImage? {
+    private func make(_ symbols: [String: CGImage], _ isCancelled: () -> Bool) -> Thumbnail? {
         var pictures: [(image: CGImage?, symbol: CGImage?)] = []
         for card in cards {
             if isCancelled() { return nil }
@@ -86,7 +86,7 @@ struct StackPicture: Hashable, Sendable {
         let picture = Self.draw(pictures, side: CGFloat(side))
         // A file that could not be read is tried again the next time.
         if let picture, zip(cards, pictures).allSatisfy({ $0.thumbnail == nil || $1.image != nil }) {
-            Self.cache.pictures.setObject(picture, forKey: key(side), cost: picture.bytesPerRow * picture.height)
+            Self.cache.pictures.setObject(picture, forKey: key(side), cost: picture.surface.allocationSize)
         }
         return picture
     }
@@ -124,15 +124,17 @@ struct StackPicture: Hashable, Sendable {
         CGRect(x: (1 - card.width) / 2 * width, y: top * width, width: card.width * width, height: card.height * width)
     }
 
-    private static func draw(_ cards: [(image: CGImage?, symbol: CGImage?)], side: CGFloat) -> CGImage? {
+    private static func draw(_ cards: [(image: CGImage?, symbol: CGImage?)], side: CGFloat) -> Thumbnail? {
         let space = cards.lazy.compactMap { $0.image?.colorSpace }.first { $0.model == .rgb && $0.supportsOutput }
-        guard
-            let context = CGContext(
-                data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: 0,
-                space: space ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                // As the screen takes it.
-                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        else { return nil }
+        return Thumbnail(
+            width: Int(side), height: Int(side),
+            space ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        ) { draw(cards, side: side, $0) }
+    }
+
+    private static func draw(
+        _ cards: [(image: CGImage?, symbol: CGImage?)], side: CGFloat, _ context: CGContext
+    ) {
         context.interpolationQuality = .high
         // In a small cell the edge would be too thin to be seen.
         let edge = side * (side <= CGFloat(sides[0]) ? 0.026 : 0.018)
@@ -147,7 +149,6 @@ struct StackPicture: Hashable, Sendable {
             draw(card.image, card.symbol, in: frame, edge: edge, context)
             context.restoreGState()
         }
-        return context.makeImage()
     }
 
     private static func draw(

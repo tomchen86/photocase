@@ -9,35 +9,17 @@ import SwiftUI
     typealias PlatformAttributes = UICollectionViewLayoutAttributes
 #endif
 
-/// Tells the collection view where everything is, from the plan and the zoom.
+/// Tells the collection view where everything is, from the plan.
 final class GridPlacing: PlatformLayout {
     static let head = "head"
 
     var plan = GridPlan()
-    var zoom: GridZoom? {
-        // The view must not scroll while it is drawn larger or smaller, so its content keeps its height.
-        didSet { if zoom == nil { heldHeight = nil } else if heldHeight == nil { heldHeight = plan.height } }
-    }
-    private var heldHeight: CGFloat?
-    /// From where on the view shows its content.
-    var top: () -> CGFloat = { 0 }
+    /// Down to which height of the plan photos have cells, while these are made. Nil once all have.
+    var made: CGFloat?
 
-    override var collectionViewContentSize: CGSize {
-        CGSize(width: plan.width, height: heldHeight ?? plan.height)
-    }
+    override var collectionViewContentSize: CGSize { CGSize(width: plan.width, height: plan.height) }
 
-    override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
-        // What is drawn larger or smaller stands where it does on the screen, not in the content.
-        true
-    }
-
-    func frame(of place: IndexPath) -> CGRect {
-        drawn(plan.parts[place.section].frame(of: place.item))
-    }
-
-    private func drawn(_ frame: CGRect) -> CGRect {
-        zoom?.place(frame, top: top()) ?? frame
-    }
+    func frame(of place: IndexPath) -> CGRect { plan.parts[place.section].frame(of: place.item) }
 
     private func item(_ place: IndexPath) -> PlatformAttributes {
         #if os(macOS)
@@ -53,18 +35,15 @@ final class GridPlacing: PlatformLayout {
         let part = plan.parts[index]
         let attributes = PlatformAttributes(
             forSupplementaryViewOfKind: Self.head, with: IndexPath(item: 0, section: index))
-        attributes.frame = drawn(CGRect(x: 0, y: part.top, width: plan.width, height: part.headHeight))
+        attributes.frame = CGRect(x: 0, y: part.top, width: plan.width, height: part.headHeight)
         return attributes
     }
 
     override func layoutAttributesForElements(in rect: CGRect) -> [PlatformAttributes] {
-        var (top, bottom) = (rect.minY, rect.maxY)
-        if let zoom {
-            (top, bottom) = (zoom.height(inPlan: top, top: self.top()), zoom.height(inPlan: bottom, top: self.top()))
-        }
-        return plan.parts(from: top, to: bottom).flatMap { index in
+        plan.parts(from: rect.minY, to: rect.maxY).flatMap { index in
             let part = plan.parts[index]
-            let items = part.items(from: top, to: bottom).map { item(IndexPath(item: $0, section: index)) }
+            let items = part.items(from: rect.minY, to: min(rect.maxY, made ?? rect.maxY))
+                .map { item(IndexPath(item: $0, section: index)) }
             return part.headHeight > 0 ? items + [head(of: index)] : items
         }
     }
