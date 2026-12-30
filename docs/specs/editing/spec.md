@@ -188,7 +188,7 @@ IF the record of the open photo is not known (PHOTOLIST-37.3), THEN the app SHAL
 
 ### Requirement: EDITING-10.1 A photo without a record that no device has read
 
-WHEN a person changes an open photo that has no record and is pending (PHOTOLIST-22.1), the app SHALL show the change, SHALL go on with its download also after the person went on or the photo went (VIEWER-4.1), SHALL save the change only once what the photo carries is in its record (RECORDS-28.4), SHALL say, where BROWSE-24.2 says what takes long, while the photo is not open, that the change is saved only then, and that the app has to stay open until then (`下載完才會存好`), and IF the drive cannot fetch the photo, or the app cannot read it, THEN SHALL keep the change as EDITING-11.1 says.
+WHEN a person changes an open photo that has no record and is pending (PHOTOLIST-22.1), the app SHALL show the change, SHALL go on with its download also after the person went on or the photo went (VIEWER-4.1), SHALL save the change only once what the photo carries is in its record (RECORDS-28.4), SHALL say, where BROWSE-24.3 says what takes long, while the photo is not open, that the change is saved only then, and that the app has to stay open until then (`下載完才會存好`), and IF the drive cannot fetch the photo, or the app cannot read it, THEN SHALL keep the change as EDITING-11.1 says.
 
 #### Scenario: a photo that carries tags
 

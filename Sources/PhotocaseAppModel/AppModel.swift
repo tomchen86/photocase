@@ -1509,7 +1509,7 @@ extension AppModel {
         unsavedChange.map { Notice(text: words($1, of: $0), offersToTryAgain: true) }
     }
 
-    /// What takes long (BROWSE-24.2).
+    /// What takes long (BROWSE-24.3).
     private var currentActivity: Activity? {
         if let activityOfTaking { return activityOfTaking }
         guard let text = waitingForDownload else { return activityInTheLibrary }
@@ -1532,7 +1532,13 @@ extension AppModel {
             return Activity(text: finding + firstTime)
         }
         guard !hides, progress.total > 0 else { return Activity(text: text("正在更新照片清單…") + firstTime) }
-        return Activity(
-            text: text("正在更新照片清單：\(progress.done)／\(progress.total)") + firstTime, progress: progress)
+        // Before the first photo and after the last one, the refresh is at the tag files of all folders.
+        let updating =
+            switch progress.done {
+            case 0: text("正在更新照片清單：先讀標籤，共 \(progress.total) 張")
+            case progress.total: text("正在更新照片清單：再核對標籤，共 \(progress.total) 張")
+            default: text("正在更新照片清單：\(progress.done)／\(progress.total)")
+            }
+        return Activity(text: updating + firstTime, progress: progress)
     }
 }

@@ -44,6 +44,8 @@
             var library = self
             while !Task.isCancelled {
                 changes.forget()
+                // This clock stands still while the Mac sleeps.
+                let begin = SuspendingClock.now
                 var missing: String?
                 do {
                     let refreshed = try await library.refreshed(progress: progress, found: found, early: early)
@@ -56,7 +58,10 @@
                 }
                 let lookout = missing.map { library.lookOut(for: $0, telling: changes) }
                 defer { lookout?.cancel() }
-                guard await changes.haveSettled() else { return }
+                // Only while somebody is at work in the folder, and for a file that was missing nothing waits longer than for it.
+                let rests = missing == nil && changes.hasAny
+                let rest = rests ? FolderChanges.pause(after: SuspendingClock.now - begin) : .zero
+                guard await changes.haveSettled(notBefore: .now + rest) else { return }
             }
         }
 
@@ -79,6 +84,10 @@
         /// than a second belong together, and the system tells of them with some delay.
         private static let quiet = Duration.seconds(1.5)
 
+        /// How long the core rests after a refresh that took `time`. While another program sorts a large library for an
+        /// hour, one refresh would otherwise follow the other all the time.
+        static func pause(after time: Duration) -> Duration { min(time, .seconds(60)) }
+
         private let latest: Latest
         private let stream: Stream
 
@@ -97,15 +106,19 @@
         /// Forgets the changes so far. The refresh that starts now finds them.
         func forget() { latest.time.withLock { $0 = nil } }
 
-        /// Waits for a change, and then until a burst of them is over. Returns false when the task is cancelled.
-        func haveSettled() async -> Bool {
+        /// Whether one came since.
+        var hasAny: Bool { latest.time.withLock { $0 != nil } }
+
+        /// Waits for a change, then until a burst of them is over, and at least until `next`. Returns false when the task is
+        /// cancelled.
+        func haveSettled(notBefore next: ContinuousClock.Instant) async -> Bool {
             var signals = latest.signals.makeAsyncIterator()
             while !Task.isCancelled {
                 guard let time = latest.time.withLock({ $0 }) else {
                     await signals.next()
                     continue
                 }
-                let rest = time + Self.quiet - .now
+                let rest = max(time + Self.quiet, next) - .now
                 if rest <= .zero { return true }
                 try? await Task.sleep(for: rest)
             }
