@@ -1683,15 +1683,9 @@ WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of ever
 - **WHEN** the set `漫畫` holds `1.png` and `2.png`, `a.png` is beside it, and in All Photos `加入喜好項目` is chosen in the menu on the stack, and then `2.png` loses its heart in the set
 - **THEN** the stack has a heart at once, and `喜好項目` has the stack with `2 頁`, and then the stack has none, and `喜好項目` has `1.png` as a photo like any other
 
-### Requirement: BROWSE-68.1 (manual) A stack looks like a few playing cards
+### Requirement: BROWSE-68.2 (manual) A stack looks like its cover, with a number
 
-The app SHALL draw a stack in its cell, at every size, as the cards of its first three pages by filename, or of both where it has two, the cover in front, each 0.56 times as wide and 0.75 times as high as the cell is wide, in the middle of the cell and 0.14 times that width below its upper edge, turned around the middle of its lower edge and moved as the table says, filled by the thumbnail of the page or with its symbol (BROWSE-18.4), with round corners, a white edge, and a shadow, also where thumbnails are whole, SHALL have the number of pages white on a dark ground at the lower right of the cell, but not at the two smallest sizes, where it would cover the cards, SHALL have on it no mark of a page, but its heart (BROWSE-67.1) as a photo has it, at the lower left of the cover, SHALL mark a selected one as it marks a photo, and WHEN an open photo is closed that is in a stack by then, SHALL only fade (VIEWER-18.2). It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
-
-| Card | Turned | To the right, in widths of the cell | Up |
-|---|---|---|---|
-| the cover | 3° to the left | 0 | 0 |
-| the second | 3° to the right | 0.02 | 0.01 |
-| the third | 8° to the right | 0.03 | 0.02 |
+The app SHALL draw a stack at every size as it draws the photo that is its cover (BROWSE-18.4), square or whole, as chosen, or with its symbol, SHALL show nothing of its other pages, SHALL have the number of pages (BROWSE-67.1) in the place and the look of the mark `GIF`, WHERE the cell is wide enough for it, and no mark of the page itself, SHALL have its heart (BROWSE-67.1) as a photo has it, and SHALL mark a selected one as it marks a photo. It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
 
 #### Scenario: at each size
 
