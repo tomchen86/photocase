@@ -73,7 +73,7 @@ extension PlatformView {
             return known
         }
 
-        /// Leaves at its height the first line that is seen and says the same as before (BROWSE-72.1). The system's list has the
+        /// Leaves at its height the first line that is seen and says the same as before (BROWSE-72.2). The system's list has the
         /// new lines already when this is called, and is as far from its top as it was, so a line more above moves all others.
         func keep(_ old: SidebarLines, _ new: SidebarLines) {
             let (before, now) = (old.all.places, new.all.places)
@@ -150,7 +150,7 @@ extension PlatformView {
             return known
         }
 
-        /// Leaves at its height the first line that is seen and says the same as before (BROWSE-72.1). The system's list has the
+        /// Leaves at its height the first line that is seen and says the same as before (BROWSE-72.2). The system's list has the
         /// new lines already when this is called, but is still laid out as before.
         func keep(_ old: SidebarLines, _ new: SidebarLines) {
             guard let list,

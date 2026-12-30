@@ -306,7 +306,7 @@ The app SHALL follow the pointer and the fingers in the grid as the table says, 
 | a click without a key on one of several selected photos | that one alone is selected, but only once the button is let go, so that a drag takes all |
 | while the selecting goes on, a finger that moves to the side first | selects (SELECTION-4.1), and the grid does not scroll until it is lifted; one that moves up or down first scrolls, and selects nothing |
 | the finger that selects, or the frame, is held at the upper or the lower edge of the grid | the grid scrolls by itself, the faster the nearer the edge, until its end, and what passes is selected |
-| two fingers while the selecting goes on | change the size as BROWSE-13.1 says, and select nothing |
+| two fingers while the selecting goes on | change the size as BROWSE-13.2 says, and select nothing |
 | a finger from the left edge of the screen | goes back to the place before, as at any time |
 | a long press on a photo | opens the menu, and drags the photos when the finger moves on |
 
