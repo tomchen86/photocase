@@ -1,6 +1,8 @@
 import Foundation
+import ImageIO
 import PhotocaseCore
 import Testing
+import UniformTypeIdentifiers
 
 @testable import PhotocaseAppModel
 
@@ -25,53 +27,87 @@ import Testing
 
     // MARK: - What a stack has
 
-    @Test func hasThreeCardsAndANumberWhereThereIsRoom() async throws {
-        try await withLibrary(more: ["漫畫/1.png", "漫畫/2.png", "漫畫/3.png", "漫畫/4.png", "短/1.png", "短/2.png"]) {
-            model, _ in
+    /// The files of `withLibrary` have no thumbnails.
+    private func writeCover(_ file: URL) throws {
+        let context = CGContext(
+            data: nil, width: 8, height: 12, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        let to = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(to, try #require(context?.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(to))
+    }
+
+    @Test func hasTheCoverAndANumberAtEverySize() async throws {
+        try await withLibrary(more: ["漫畫/2.png", "漫畫/3.png", "漫畫/4.png", "短/1.mov", "短/2.png"]) {
+            model, library in
+            try writeCover(library.appendingPathComponent("漫畫/1.png"))
+            model.perform(.refresh)
+            await model.finishWork()
             for folder in ["漫畫", "短"] { model.choose(.makeSet, on: .folder(folder)) }
             await model.finishWork()
-            model.perform(.square)
             let grid = model.grid
-            for size in 0..<5 {
-                let cell = try #require(model.cell(of: "漫畫/1.png", in: grid, size: size))
-                #expect(cell.cards?.count == 3 && cell.thumbnail == nil && cell.isSquare)
-                #expect(cell.badge == (size < 2 ? nil : .pages("4 頁")) && cell.name == "套圖 漫畫，4 頁")
-                #expect(model.cell(of: "短/1.png", in: grid, size: size)?.cards?.count == 2)
-                let photo = model.cell(of: "旅行/a.png", in: grid, size: size)
-                #expect(photo != nil && photo == model.cell(of: "旅行/a.png") && photo?.cards == nil)
+            for square in [true, false] {
+                if !square { model.perform(.square) }
+                let cover = try #require(model.cell(of: "漫畫/1.png"))
+                let video = try #require(model.cell(of: "短/1.mov"))
+                try #require(cover.thumbnail != nil && cover.isSquare == square)
+                try #require(video.thumbnail == nil && video.badge == .video)
+                for size in 0..<5 {
+                    let cell = try #require(model.cell(of: "漫畫/1.png", in: grid, size: size))
+                    #expect(cell.thumbnail == cover.thumbnail && cell.isSquare == cover.isSquare)
+                    #expect(cell.isStack && cell.badge == .pages("4 頁") && cell.name == "套圖 漫畫，4 頁")
+                    let short = try #require(model.cell(of: "短/1.mov", in: grid, size: size))
+                    #expect(short.thumbnail == nil && short.placeholder == video.placeholder)
+                    #expect(short.isSquare == video.isSquare)
+                    #expect(short.isStack && short.badge == .pages("2 頁"))
+                    let photo = try #require(model.cell(of: "旅行/a.png", in: grid, size: size))
+                    #expect(photo == model.cell(of: "旅行/a.png") && !photo.isStack)
+                }
             }
         }
     }
 
     /// A view that is on its way to another grid still asks for the photos of the one before.
     @Test func tellsNothingHiddenInAGridOfBefore() async throws {
-        try await withLibrary(more: ["秘密/a.png", "秘密/c.png", "秘密/d.png"]) { model, _ in
+        try await withLibrary(more: ["秘密/c.png", "秘密/d.png"]) { model, library in
+            try writeCover(library.appendingPathComponent("秘密/a.png"))
+            model.perform(.refresh)
+            await model.finishWork()
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
             model.choose(.makeSet, on: .folder("秘密"))
             await model.finishWork()
             let before = model.grid
             #expect(before.stacks["秘密/a.png"]?.count == "4 頁")
-            let hidden = try #require(model.cell(of: "秘密/a.png", in: before, size: 4)?.cards?[1])
+            let cover = try #require(model.cell(of: "秘密/a.png", in: before, size: 4)?.thumbnail)
 
             model.perform(.hideRestricted)
             let cell = try #require(model.cell(of: "秘密/a.png", in: before, size: 4))
-            #expect(cell.badge == .pages("3 頁") && cell.name == "套圖 秘密，3 頁" && cell.cards?.count == 3)
-            #expect(hidden.thumbnail == nil || cell.cards?.contains(hidden) == false)
+            #expect(cell.badge == .pages("3 頁") && cell.name == "套圖 秘密，3 頁" && cell.thumbnail == cover)
 
-            // The page that is hidden was the cover, and nothing is left of the stack.
+            // The old grid must lose its cover even where two pages still stand as a stack.
             model.perform(.hideRestricted)
-            for page in ["秘密/a.png", "秘密/c.png"] as [PhotoPath] { model.choose(.makePrivate, on: page) }
+            model.perform(.stackSets)
+            model.choose(.makePrivate, on: "秘密/a.png")
             await model.finishWork()
+            model.perform(.stackSets)
             let whole = model.grid
-            #expect(whole.stacks["秘密/a.png"]?.count == "4 頁")
+            #expect(model.cell(of: "秘密/a.png", in: whole, size: 4)?.thumbnail == cover)
             model.perform(.hideRestricted)
+            #expect(model.cell(of: "秘密/a.png", in: whole, size: 4) == nil)
+            let left = try #require(model.cell(of: "秘密/c.png", in: model.grid, size: 4))
+            #expect(left.badge == .pages("2 頁") && left.thumbnail == nil)
+
+            model.perform(.stackSets)
+            model.choose(.makePrivate, on: "秘密/c.png")
+            await model.finishWork()
+            model.perform(.stackSets)
             #expect(model.cell(of: "秘密/a.png", in: whole, size: 4) == nil)
             #expect(model.cell(of: "秘密/d.png", in: whole, size: 4) == model.cell(of: "秘密/d.png"))
             #expect(model.grid.stacks.isEmpty)
         }
     }
 
-    /// The heart is that of all pages which the stack stands for, also of those behind the three cards, and of no other.
+    /// The heart is that of all pages which the stack stands for, and of no other.
     @Test func hasAHeartWhereEachOfItsPagesHasOne() async throws {
         try await withLibrary(.iPad, more: ["漫畫/1海.png", "漫畫/2海.png", "漫畫/3海.png", "漫畫/4.png"]) { model, _ in
             model.choose(.makeSet, on: .folder("漫畫"))

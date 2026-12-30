@@ -76,7 +76,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.9 What the app keeps on the device
+### Requirement: BROWSE-3.10 What the app keeps on the device
 
 The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
@@ -93,6 +93,7 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 | whether the folders above the photos are folded, and whether the categories and tags there are (BROWSE-70.1) | the device | neither |
 | the order of the photos | each library | by date taken, the newest first |
 | the order of the folders (BROWSE-71.1) | each library | by name, `A 到 Z` |
+| whether animated images play in the grid (BROWSE-84.1) | the device | no |
 | whether sets are stacked (BROWSE-81.1) | each library | yes |
 
 #### Scenario: after a restart
@@ -103,8 +104,8 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 
 #### Scenario: an update of the app
 
-- **WHEN** a library is in the list, preferences are changed, the app's own file says nothing of whether the row of capsules is hidden, how the folders are sorted, and how videos play, as one of an earlier version does not, and the app is started
-- **THEN** the library is open, each preference is as it was left, the row is there, the folders are sorted by name, and videos begin again at their end and go 5 seconds back and on
+- **WHEN** a library is in the list, preferences are changed, the app's own file says nothing of whether the row of capsules is hidden, how the folders are sorted, how videos play, and whether animated images play in the grid, as one of an earlier version does not, and the app is started
+- **THEN** the library is open, each preference is as it was left, the row is there, the folders are sorted by name, videos begin again at their end and go 5 seconds back and on, and no animated image plays in the grid
 
 #### Scenario: an order for each library
 
@@ -143,7 +144,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 ### Requirement: BROWSE-45.1 A device that cannot keep the switch is told of
 
-IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.9), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
+IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.10), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
 
 #### Scenario: a device without room
 
@@ -725,9 +726,9 @@ WHILE the photos are sorted by date taken, and the window is wide (BROWSE-62.1),
 - **AND** in All Photos, with the first photo at the top, it is `2026年8月`
 - **AND** where the first photo has a restricted tag, and restricted photos are then hidden, its date is gone from the first moment on
 
-### Requirement: BROWSE-18.3 What a thumbnail shows
+### Requirement: BROWSE-18.4 What a thumbnail shows
 
-The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL let none of them move in the grid, as in Apple Photos, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL let none of them move in the grid but as BROWSE-84.1 says, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
 
 #### Scenario: photos of each kind
 
@@ -1325,14 +1326,14 @@ WHEN a refresh gives a new list, or the folders are sorted another way, the app 
 - **WHEN** photos of `漫畫` are on the screen, ⌘+ is pressed on a Mac, and `照片數量` is chosen in the menu bar before the grid rests
 - **THEN** the cards are in the new order at once, and the photo nearest to the middle is still where the zoom leads it
 
-### Requirement: BROWSE-35.3 (manual) What the system gives stays
+### Requirement: BROWSE-35.4 (manual) What the system gives stays
 
 The app SHALL leave in place what the system gives such an app: the button and ⌃⌘S that hide the sidebar, the swipe that goes back, the tap on the status bar that scrolls to the top, the size of the text that the person has set, and the reading aloud of what is on the screen.
 
 #### Scenario: on each kind of device
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done on a Mac, an iPhone, and an iPad
-- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and no animated image moves in the grid
+- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and no animated image moves in the grid while `播放動圖` is off (BROWSE-84.1)
 
 ### Requirement: BROWSE-36.1 (manual) Access to a folder outlasts a restart
 
@@ -1476,7 +1477,7 @@ WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after 
 
 ### Requirement: BROWSE-58.1 A thumbnail says that its photo has a heart
 
-The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.3 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
+The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.4 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
 
 #### Scenario: given, and taken away
 
@@ -1682,15 +1683,9 @@ WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of ever
 - **WHEN** the set `漫畫` holds `1.png` and `2.png`, `a.png` is beside it, and in All Photos `加入喜好項目` is chosen in the menu on the stack, and then `2.png` loses its heart in the set
 - **THEN** the stack has a heart at once, and `喜好項目` has the stack with `2 頁`, and then the stack has none, and `喜好項目` has `1.png` as a photo like any other
 
-### Requirement: BROWSE-68.1 (manual) A stack looks like a few playing cards
+### Requirement: BROWSE-68.2 (manual) A stack looks like its cover, with a number
 
-The app SHALL draw a stack in its cell, at every size, as the cards of its first three pages by filename, or of both where it has two, the cover in front, each 0.56 times as wide and 0.75 times as high as the cell is wide, in the middle of the cell and 0.14 times that width below its upper edge, turned around the middle of its lower edge and moved as the table says, filled by the thumbnail of the page or with its symbol (BROWSE-18.3), with round corners, a white edge, and a shadow, also where thumbnails are whole, SHALL have the number of pages white on a dark ground at the lower right of the cell, but not at the two smallest sizes, where it would cover the cards, SHALL have on it no mark of a page, but its heart (BROWSE-67.1) as a photo has it, at the lower left of the cover, SHALL mark a selected one as it marks a photo, and WHEN an open photo is closed that is in a stack by then, SHALL only fade (VIEWER-18.2). It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
-
-| Card | Turned | To the right, in widths of the cell | Up |
-|---|---|---|---|
-| the cover | 3° to the left | 0 | 0 |
-| the second | 3° to the right | 0.02 | 0.01 |
-| the third | 8° to the right | 0.03 | 0.02 |
+The app SHALL draw a stack at every size as it draws the photo that is its cover (BROWSE-18.4), square or whole, as chosen, or with its symbol, SHALL show nothing of its other pages, SHALL have the number of pages (BROWSE-67.1) in the place and the look of the mark `GIF`, WHERE the cell is wide enough for it, and no mark of the page itself, SHALL have its heart (BROWSE-67.1) as a photo has it, and SHALL mark a selected one as it marks a photo. It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
 
 #### Scenario: at each size
 
@@ -1729,7 +1724,7 @@ WHILE a set is shown (BROWSE-66.1), the app SHALL show its pages, each as a phot
 
 ### Requirement: BROWSE-81.1 A person turns the stacks off and on
 
-The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `疊起套圖`, on at first, of use WHILE the library shows a set (BROWSE-66.1), SHALL have in the grid each page as a photo of its own as soon as it is off, and the stacks again as soon as it is on, and SHALL keep it as BROWSE-3.9 says.
+The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `疊起套圖`, on at first, of use WHILE the library shows a set (BROWSE-66.1), SHALL have in the grid each page as a photo of its own as soon as it is off, and the stacks again as soon as it is on, and SHALL keep it as BROWSE-3.10 says.
 
 #### Scenario: off and on
 
@@ -1763,3 +1758,28 @@ WHILE a folder is shown, the app SHALL offer in the menu `排序`, on every devi
 - **THEN** the menu has `取消套圖` in its place, and All Photos has the stack of `漫畫` with `2 頁`
 - **AND** once `取消套圖` is chosen in `漫畫`, the menu has `設為套圖` again, and All Photos has the two photos
 - **AND** the menu has neither in All Photos, in a folder without a photo of its own, nor in a set whose own photos are all private and hidden
+
+### Requirement: BROWSE-84.1 A person lets animated images play in the grid
+
+The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `播放動圖`, off at first, right after `以正方形顯示縮圖` in every menu that has that one, and SHALL keep it as BROWSE-3.10 says. WHILE it is on, the app SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, and SHALL let every other one stand still, and all of them at the two smallest sizes, while the size of the thumbnails changes (BROWSE-13.2), while a photo is open, while nothing of the window can be seen, as behind others, in the Dock, or with the app hidden, in Low Power Mode, and while the system asks for less motion. A stack (BROWSE-67.1) stands still.
+
+#### Scenario: off and on
+
+- **WHEN** a library with `a.png`, the animated `b.gif` and `c.png`, the video `d.mov`, and `e.gif`, which is not downloaded, is open, all five are on the screen, and the switch is turned on, and off
+- **THEN** it has its name and a text that says more, nothing plays at first, then `b.gif` and `c.png`, and then nothing, and each keeps its thumbnail, its mark, and its name (BROWSE-18.4)
+
+#### Scenario: when they stand still
+
+- **WHEN** the switch is on and `b.gif` is on the screen
+- **THEN** it does not play at the first and the second size, from the moment on in which two fingers begin to change the size until the grid is still, while a photo is open, while nothing of the window can be seen, in Low Power Mode, and while the system asks for less motion, and plays again after each of these
+- **AND** it does not play once it is not downloaded any more
+
+#### Scenario: many animated images
+
+- **WHEN** the switch is on, ten animated images are on the screen, of which the third from the middle is not downloaded, and then others are scrolled there
+- **THEN** the six nearest the middle that are downloaded play, and after that six of the others, and no more of the first ones
+
+#### Scenario: another animated image in the place of one
+
+- **WHEN** the switch is on, restricted photos are hidden, `a.gif` plays and `b.gif` has a restricted tag, `a.gif` is scrolled away, another program deletes it and renames `b.gif` to `a.gif`, and it is scrolled back before a refresh
+- **THEN** at no moment does it play there, and its thumbnail is the one of before

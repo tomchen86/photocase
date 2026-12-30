@@ -84,9 +84,6 @@
             sign.addAction(
                 UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
             refreshControl = sign
-            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (grid: GridView, _) in
-                grid.controller?.zoom.change()
-            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -117,8 +114,6 @@
         var insets: UIEdgeInsets { adjustedContentInset }
         var pixels: CGFloat { traitCollection.displayScale }
         var pictures: CALayer { layer }
-        /// What is behind the photos.
-        var ground: CGColor { UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor }
         var isOnScreen: Bool { window != nil }
         /// Also while the menu of a photo is open, which stays where that photo was.
         var isMoving: Bool { isDragging || isDecelerating || isMenuOpen }
@@ -279,7 +274,9 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window != nil { takeKeys() }
+            guard window != nil else { return }
+            takeKeys()
+            controller?.goOnPlaying()
         }
 
         /// The arrow keys of an iPad go to the photos.
@@ -403,7 +400,6 @@
             let parameters = UIDragPreviewParameters()
             let picture = cell.face.place(in: cell.face.layer)
             parameters.visiblePath = UIBezierPath(roundedRect: picture.frame, cornerRadius: picture.radius)
-            if cell.face.cell?.cards != nil { parameters.showCardsAlone() }
             return UITargetedDragPreview(view: cell, parameters: parameters)
         }
 
@@ -464,7 +460,7 @@
         func collectionView(
             _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
-            (cell as? PhotoCell)?.face.rest()
+            if let cell = cell as? PhotoCell { rest(cell.face) }
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt place: IndexPath) {
@@ -491,7 +487,7 @@
             let items = model.menu(on: photo)
             guard !items.isEmpty else { return nil }
             let cell = cell(of: photo)
-            (view.photoOfMenu, view.stackOfMenu) = (photo, cell?.cards == nil ? nil : cell?.name)
+            (view.photoOfMenu, view.stackOfMenu) = (photo, cell?.isStack == true ? cell?.name : nil)
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 UIMenu(
                     children: items.map { item in
@@ -501,29 +497,6 @@
                         }
                     })
             })
-        }
-
-        /// Nil for a photo, for which the system has its own.
-        private func preview(at place: IndexPath) -> UITargetedPreview? {
-            guard let cell = view.cellForItem(at: place) as? PhotoCell, cell.window != nil, cell.face.cell?.cards != nil
-            else { return nil }
-            let parameters = UIPreviewParameters()
-            parameters.showCardsAlone()
-            return UITargetedPreview(view: cell, parameters: parameters)
-        }
-
-        func collectionView(
-            _ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
-            highlightPreviewForItemAt place: IndexPath
-        ) -> UITargetedPreview? {
-            preview(at: place)
-        }
-
-        func collectionView(
-            _ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
-            dismissalPreviewForItemAt place: IndexPath
-        ) -> UITargetedPreview? {
-            preview(at: place)
         }
 
         func collectionView(
@@ -538,14 +511,6 @@
             animator: (any UIContextMenuInteractionAnimating)?
         ) {
             view.isMenuOpen = false
-        }
-    }
-
-    extension UIPreviewParameters {
-        /// The cards of a stack have their own shadow, and nothing is behind them.
-        fileprivate func showCardsAlone() {
-            backgroundColor = .clear
-            shadowPath = UIBezierPath()
         }
     }
 

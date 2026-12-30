@@ -250,7 +250,7 @@ public struct Grid: Equatable, Sendable {
 public struct PhotoStack: Equatable, Sendable {
     /// The folder of the set.
     public var place: Place
-    /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
+    /// All that it stands for, by filename, the cover first.
     public var pages: [PhotoPath]
     /// How many pages of the set may be shown, also where this place does not have them all.
     public var total: Int
@@ -386,10 +386,10 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
+    /// The animated image that moves in the grid, or nil for one that stands still.
+    public var moving: URL?
     /// What assistive technology calls the photo or the stack.
     public var name: String
-    /// Those of a stack, the cover first, which lie there instead of the thumbnail (BROWSE-68.1). Nil for a photo.
-    public var cards: [Card]?
     /// Whether the photo has a heart (BROWSE-58.1).
     public var isFavorite: Bool
 
@@ -401,27 +401,18 @@ public struct Cell: Equatable, Sendable {
         case pages(String)
     }
 
-    /// One page of a stack, with its thumbnail or a symbol of the system's.
-    public struct Card: Hashable, Sendable {
-        public var thumbnail: URL?
-        public var placeholder: String
-
-        public init(thumbnail: URL?, placeholder: String) {
-            self.thumbnail = thumbnail
-            self.placeholder = placeholder
-        }
-    }
+    public var isStack: Bool { if case .pages = badge { true } else { false } }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String, cards: [Card]? = nil,
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String,
         isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
+        self.moving = moving
         self.name = name
-        self.cards = cards
         self.isFavorite = isFavorite
     }
 }
@@ -464,7 +455,7 @@ public struct FileMenuItem: Equatable, Sendable {
 public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
-    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
+    case refresh, larger, smaller, square, playsAnimated, includeSubfolders, hideRestricted, sortMenu, stackSets
     /// The menu for the order of the folders.
     case folderSortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate

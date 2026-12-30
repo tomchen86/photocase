@@ -94,6 +94,7 @@ struct SortMenu: View {
             Section {
                 CommandButton(model: model, command: .includeSubfolders)
                 CommandButton(model: model, command: .square)
+                CommandButton(model: model, command: .playsAnimated)
                 CommandButton(model: model, command: .hideRestricted)
             }
             Section {
@@ -306,6 +307,7 @@ struct MenuBar: Commands {
             SortMenuInMenuBar(model: model)
             item(.includeSubfolders)
             item(.square)
+            item(.playsAnimated)
             item(.hideRestricted)
             item(.filter)
             Divider()

@@ -54,7 +54,14 @@ import Synchronization
     private(set) var photos: PhotosToShow?
     /// What a person changed of the photos.
     let changes: PhotoChanges
-    private(set) var thumbnails = ThumbnailTable()
+    private(set) var files = CellFileTable()
+    private var findingAnimations: Task<CellFileTable, Never>? { didSet { oldValue?.cancel() } }
+    var playsAnimated = false {
+        didSet {
+            findingAnimations = nil
+            findAnimations()
+        }
+    }
     private(set) var settings: SettingsEditing?
     /// What was wrong with the last opening or refresh.
     private(set) var problem: Problem?
@@ -91,7 +98,7 @@ import Synchronization
     /// The file without which a person wants to open the library, until it was opened.
     private var agreed: [String] = []
     private var known: KnownPhotos?
-    /// The thumbnails of `known`, which get to `thumbnails` together with the photos.
+    /// The thumbnails of `known`, which get to `files` together with the photos.
     private var knownThumbnails = ThumbnailTable()
     /// What the last save restricted, or tried to, until a refresh that began after it succeeds (BROWSE-32.1).
     private var restrictedBySave: [TagPath] = []
@@ -142,6 +149,7 @@ import Synchronization
     /// Another library is opened. A save goes on until its end, and so do the changes of photos.
     func leave() {
         isLeft = true
+        findingAnimations = nil
         changes.remove { $0.stage != .unsaved }
         changes.ofTags?.mayAsk = false
         refreshing?.cancel()
@@ -263,6 +271,23 @@ import Synchronization
 
     // MARK: - Which photos are shown
 
+    /// Finds out which animated images of the list are downloaded. No list waits for it: iCloud can take a tenth of a second
+    /// for each file, and a photo that is private now has to go at once.
+    private func findAnimations() {
+        guard playsAnimated, !isLeft, let photos, let library else { return }
+        let before = files
+        let task = Task { [drive = surroundings.cloudDrive] in
+            await CellFileTable.looking(before.thumbnails, for: photos.whileShowing.items, in: library, drive)
+        }
+        findingAnimations = task
+        run { [self] in
+            let new = await task.value
+            guard !isLeft, !task.isCancelled, files === before else { return }
+            files = new
+            tell(self, .changed)
+        }
+    }
+
     private var version = 0
     private var shownVersion = 0
 
@@ -277,7 +302,11 @@ import Synchronization
             let (settled, photos) = await Self.photos(known, waiting, tagList, last: last, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             guard version == self.version else { continue }
-            (self.known, self.photos, thumbnails, shownVersion) = (settled, photos, knownThumbnails, version)
+            let hasOtherFiles = files.thumbnails !== knownThumbnails
+            // Until the drive has answered, what it said for the list before goes on. `mayDraw` does not depend on it.
+            if hasOtherFiles { files = CellFileTable(knownThumbnails, after: playsAnimated ? files : nil) }
+            (self.known, self.photos, shownVersion) = (settled, photos, version)
+            if hasOtherFiles { findAnimations() }
             changes.remove { $0.stage == .known }
             // At the same moment, so that no list and no change of a photo has one name while another has the other.
             changes.follow(toFollow, in: last)
@@ -319,9 +348,10 @@ import Synchronization
 
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
     private func forget() {
+        findingAnimations = nil
         version += 1
         (library, known, photos, settingsProblem, unreadable) = (nil, nil, nil, nil, [])
-        (thumbnails, knownThumbnails) = (ThumbnailTable(), ThumbnailTable())
+        (files, knownThumbnails) = (CellFileTable(), ThumbnailTable())
         noteHidden()
     }
 

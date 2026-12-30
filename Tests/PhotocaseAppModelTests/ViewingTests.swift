@@ -7,6 +7,10 @@ import Testing
 /// Has every file, and does not say so while it is held.
 private final class SlowDrive: CloudDrive {
     private let state = Mutex((isHeld: false, isAsked: false))
+    /// The end of the names of the files of which it is slow to tell.
+    private let ending: String
+
+    init(_ ending: String = "") { self.ending = ending }
 
     var isAsked: Bool { state.withLock { $0.isAsked } }
     var isHeld: Bool {
@@ -15,6 +19,7 @@ private final class SlowDrive: CloudDrive {
     }
 
     func isDownloaded(_ file: URL) -> Bool {
+        guard ending.isEmpty || file.path.hasSuffix(ending) else { return true }
         state.withLock { $0.isAsked = true }
         while isHeld { Thread.sleep(forTimeInterval: 0.005) }
         return true
@@ -100,6 +105,121 @@ private final class SlowDrive: CloudDrive {
             #expect(model.drawing(of: "旅行/a.png")?.kind == .waiting)
             await model.finishWork()
             #expect(problem(model, "旅行/a.png")?.text.contains("檔案壞了") == true)
+        }
+    }
+
+    @Test func looksAtNoImageWhileTheSwitchIsOff() async throws {
+        let drive = SlowDrive()
+        try await withLibrary(more: ["1.gif"], drive: drive) { model, _ in
+            await hide(model)
+            drive.isHeld = false
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(!drive.isAsked)
+            model.perform(.playsAnimated)
+            await model.finishWork()
+            #expect(drive.isAsked && model.cell(of: "1.gif")?.moving != nil)
+            model.perform(.playsAnimated)
+            drive.isHeld = false
+            model.see([])
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(!drive.isAsked && model.cell(of: "1.gif")?.moving == nil)
+        }
+    }
+
+    @Test func playsTheNextOneWhereAnImageMayNotPlay() async throws {
+        let images = (1...8).map { "動圖/\($0).gif" }
+        try await withLibrary(more: images) { model, library in
+            await hide(model)
+            // It has another size now, and nobody has read it.
+            try Data("another image".utf8).write(to: library.appendingPathComponent(images[0]))
+
+            model.perform(.playsAnimated)
+            model.see(images.map { PhotoPath($0) })
+            await model.finishWork()
+
+            let moving = images.filter { model.cell(of: PhotoPath($0))?.moving != nil }
+            #expect(moving == Array(images[1...6]))
+        }
+    }
+
+    /// The list still tells of the image that was there. Where the grid shows it anew, its file is read anew.
+    @Test(arguments: [false, true])
+    func playsNoOtherFileWithoutANewLook(isHidingTurnedOn: Bool) async throws {
+        try await withLibrary(more: ["旅行/1.gif"]) { model, library in
+            await hide(model)
+            if isHidingTurnedOn { model.perform(.hideRestricted) }
+            model.perform(.playsAnimated)
+            model.see(["旅行/1.gif"])
+            await model.finishWork()
+            #expect(model.cell(of: "旅行/1.gif")?.moving != nil)
+            try Data("another image".utf8).write(to: library.appendingPathComponent("旅行/1.gif"))
+
+            if isHidingTurnedOn { model.perform(.hideRestricted) } else { model.show(.folder("旅行")) }
+
+            #expect(model.cell(of: "旅行/1.gif")?.moving == nil)
+            if !isHidingTurnedOn {
+                model.see(["旅行/1.gif"])
+                await model.finishWork()
+                #expect(model.cell(of: "旅行/1.gif")?.moving == nil)
+            }
+            model.perform(.refresh)
+            await model.finishWork()
+            #expect(model.cell(of: "旅行/1.gif")?.moving != nil)
+        }
+    }
+
+    @Test func playsAnImageThatWasReplacedOnceTheListTellsOfIt() async throws {
+        try await withLibrary(more: ["1.gif"]) { model, library in
+            await hide(model)
+            model.perform(.playsAnimated)
+            model.see(["1.gif"])
+            await model.finishWork()
+            try Data("another image".utf8).write(to: library.appendingPathComponent("1.gif"))
+
+            model.perform(.refresh)
+            await model.finishWork()
+
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+        }
+    }
+
+    /// A drive can take a tenth of a second for each file, and a library can have thousands of animated images.
+    @Test func hidesAPhotoBeforeTheDriveHasToldOfTheAnimatedImages() async throws {
+        let drive = SlowDrive(".gif")
+        try await withLibrary(more: ["1.gif"], drive: drive) { model, library in
+            await hide(model)
+            model.perform(.playsAnimated)
+            await model.finishWork()
+            try Data(#"{"records": [{"filename": "a.png", "tags": ["分級|限制級"]}]}"#.utf8)
+                .write(to: library.appendingPathComponent("旅行/_photocase.json"))
+            drive.isHeld = true
+            defer { drive.isHeld = false }
+
+            model.perform(.refresh)
+            while !drive.isAsked { try await Task.sleep(for: .milliseconds(5)) }
+            for _ in 0..<400 where model.cell(of: "旅行/a.png") != nil {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+
+            #expect(model.cell(of: "旅行/a.png") == nil && model.cell(of: "1.gif") != nil)
+            drive.isHeld = false
+            await model.finishWork()
+        }
+    }
+
+    @Test func playsNothingBehindAnOpenPhoto() async throws {
+        try await withLibrary(more: ["1.gif"]) { model, _ in
+            model.perform(.playsAnimated)
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+            model.view("旅行/a.png")
+            #expect(model.cell(of: "1.gif")?.moving == nil)
+            model.perform(.back)
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
         }
     }
 

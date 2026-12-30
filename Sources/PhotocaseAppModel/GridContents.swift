@@ -181,7 +181,7 @@ extension DateGroup {
 }
 
 extension Cell {
-    init(_ item: PhotoItem, thumbnail: URL?, isSquare: Bool) {
+    init(_ item: PhotoItem, files: CellFiles, isSquare: Bool) {
         let badge: Badge? =
             switch item.kind {
             case .video: .video
@@ -189,13 +189,14 @@ extension Cell {
             case .photo, .raw: nil
             }
         self.init(
-            thumbnail: thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
-            badge: badge, name: item.name, isFavorite: item.record.values.isFavorite)
+            thumbnail: files.thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
+            badge: badge, moving: files.animation, name: item.name,
+            isFavorite: item.record.values.isFavorite)
     }
 }
 
 extension PhotoItem {
-    /// The title, or the filename of a photo without one (BROWSE-18.3).
+    /// The title, or the filename of a photo without one (BROWSE-18.4).
     var name: String {
         if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
     }
@@ -245,4 +246,46 @@ final class ThumbnailTable: Sendable {
     }
 
     subscript(photo: PhotoPath) -> URL? { thumbnails[photo] }
+}
+
+/// The files that a photo of the grid is drawn from.
+struct CellFiles: Sendable {
+    var thumbnail: URL?
+    var animation: URL?
+}
+
+/// The thumbnails of a list, and those of its animated images that are downloaded, once somebody has looked.
+final class CellFileTable: Sendable {
+    let thumbnails: ThumbnailTable
+    private let animations: [PhotoPath: URL]?
+
+    init(_ thumbnails: ThumbnailTable = ThumbnailTable(), animations: [PhotoPath: URL]? = nil) {
+        self.thumbnails = thumbnails
+        self.animations = animations
+    }
+
+    /// - Parameter last: What is there until somebody has looked at the files of this list.
+    convenience init(_ thumbnails: ThumbnailTable, after last: CellFileTable?) {
+        self.init(thumbnails, animations: last?.animations)
+    }
+
+    var hasLooked: Bool { animations != nil }
+
+    @concurrent static func looking(
+        _ thumbnails: ThumbnailTable, for photos: [PhotoItem], in library: Library, _ cloudDrive: any CloudDrive
+    ) async -> CellFileTable {
+        var animations: [PhotoPath: URL] = [:]
+        for item in photos where item.kind == .animated {
+            if Task.isCancelled { return CellFileTable(thumbnails) }
+            let file = library.folder.appendingPathComponent(item.photo.path, isDirectory: false)
+            if cloudDrive.isDownloaded(file) { animations[item.photo] = file }
+        }
+        return CellFileTable(thumbnails, animations: animations)
+    }
+
+    func animation(of photo: PhotoPath) -> URL? { animations?[photo] }
+
+    func files(of photo: PhotoPath, moves: Bool) -> CellFiles {
+        CellFiles(thumbnail: thumbnails[photo], animation: moves ? animation(of: photo) : nil)
+    }
 }

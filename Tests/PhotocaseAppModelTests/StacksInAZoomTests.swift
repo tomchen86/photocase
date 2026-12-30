@@ -182,10 +182,9 @@ import Testing
             await model.finishWork()
             model.perform(.stackSets)
             let grid = model.grid
-            @MainActor func cell(_ size: Int = 3) -> Cell? { model.cell(of: cover, in: grid, size: size) }
+            @MainActor func cell() -> Cell? { model.cell(of: cover, in: grid, size: 3) }
             let before = try #require(cell())
             #expect(before == cell() && before.badge == .pages("4 頁") && !before.isFavorite)
-            #expect(cell(1)?.badge == nil && cell()?.badge != nil)
 
             model.choose(.favorite, on: cover)
             #expect(cell()?.isFavorite == true)

@@ -118,7 +118,7 @@ import Testing
 
     // MARK: - Thumbnails
 
-    @Test func BROWSE_18_3_showsEachKindOfPhoto() async throws {
+    @Test func BROWSE_18_4_showsEachKindOfPhoto() async throws {
         try folder.image("a.png")
         try folder.image("b.gif", frames: 3)
         try folder.image("c.png", frames: 3)
@@ -144,6 +144,7 @@ import Testing
             #expect((Thumbnail(cell.thumbnail) != nil) == row.hasThumbnail, "\(row.photo)")
             #expect(!cell.placeholder.isEmpty)
             #expect(cell.badge == row.badge, "\(row.photo)")
+            #expect(cell.moving == nil)
             #expect(cell.name == row.name)
             #expect(cell.isSquare)
         }
@@ -151,6 +152,177 @@ import Testing
 
         app.model.perform(.square)
         #expect(rows.allSatisfy { app.model.cell(of: $0.photo)?.isSquare == false })
+    }
+
+    // MARK: - Animated images
+
+    @Test func BROWSE_84_1_playsOnlyDownloadedAnimatedImagesWhileOn() async throws {
+        try folder.image("a.png")
+        try folder.image("b.gif", frames: 3)
+        try folder.image("c.png", frames: 3)
+        try folder.fixture("phone.mov", to: "d.mov")
+        try folder.image("e.gif", frames: 3)
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["e.gif"])
+        try await app.add(folder)
+        let photos: [PhotoPath] = ["a.png", "b.gif", "c.png", "d.mov", "e.gif"]
+        app.model.see(photos)
+        let before = try photos.map { try #require(app.model.cell(of: $0)) }
+        #expect(before.allSatisfy { $0.moving == nil })
+
+        await app.perform(.playsAnimated)
+        for (photo, original) in zip(photos, before) {
+            var cell = try #require(app.model.cell(of: photo))
+            let file = folder.url.appendingPathComponent(photo.path)
+            let moves = photo == "b.gif" || photo == "c.png"
+            #expect(cell.moving?.standardizedFileURL.path == (moves ? file.standardizedFileURL.path : nil))
+            cell.moving = nil
+            #expect(cell == original)
+        }
+
+        app.model.perform(.playsAnimated)
+        #expect(photos.compactMap { app.model.cell(of: $0) } == before)
+        await app.model.finishWork()
+    }
+
+    @Test func BROWSE_84_1_standsStillAtTheTwoSmallestSizesAndThroughoutAChange() async throws {
+        try folder.image("b.gif", frames: 3)
+        try folder.makeLibrary()
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        app.model.see(["b.gif"])
+        func plays() -> Bool { app.model.cell(of: "b.gif")?.moving != nil }
+        try #require(plays())
+        app.model.pinch(to: 1.01, around: "b.gif")
+        #expect(app.model.layout.size == 2 && !plays())
+        app.model.pinch(to: 1.4, around: "b.gif")
+        #expect(!plays())
+        app.model.endPinch()
+        app.model.advanceZoom(by: 0.8)
+        #expect(app.model.isChangingSize && !plays())
+        app.model.advanceZoom(by: 0.2)
+        #expect(!app.model.isChangingSize && plays())
+        app.model.perform(.larger)
+        #expect(app.model.isChangingSize && !plays())
+        app.model.finishZoom()
+        #expect(plays())
+
+        for size in 0...4 {
+            app.setSize(size)
+            app.model.finishZoom()
+            #expect(plays() == (size > 1), "at size \(size)")
+        }
+        await app.model.finishWork()
+    }
+
+    @Test func BROWSE_84_1_restsAndResumesWithTheWindowPhotoAndSystem() async throws {
+        try folder.image("b.gif", frames: 3)
+        try folder.makeLibrary()
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        app.model.see(["b.gif"])
+        func plays() -> Bool { app.model.cell(of: "b.gif")?.moving != nil }
+        try #require(plays())
+        try app.view("b.gif")
+        #expect(!plays())
+        await app.perform(.back)
+        #expect(plays())
+        app.model.isWindowVisible = false
+        #expect(!plays())
+        app.model.isWindowVisible = true
+        #expect(plays())
+        app.model.savesPower = true
+        #expect(!plays())
+        app.model.savesPower = false
+        #expect(plays())
+        app.model.reducesMotion = true
+        #expect(!plays())
+        #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
+        app.model.reducesMotion = false
+        #expect(plays())
+    }
+
+    @Test func BROWSE_84_1_aStackStandsStillAndTakesNoPlaceOfTheSix() async throws {
+        try folder.image("漫畫/a.gif", frames: 2)
+        try folder.image("漫畫/b.png")
+        let others = (1...6).map { PhotoPath("\($0).gif") }
+        for photo in others { try folder.image(photo.path, frames: 2) }
+        try folder.makeLibrary()
+        try folder.mark(["漫畫"], at: at("08:45"))
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        app.model.see(["漫畫/a.gif"] + others)
+        let cell = try #require(app.model.cell(of: "漫畫/a.gif", in: app.model.grid, size: 2))
+        #expect(cell.isStack && cell.moving == nil)
+        #expect(others.allSatisfy { app.model.cell(of: $0)?.moving != nil })
+        await app.perform(.stackSets)
+        #expect(app.model.cell(of: "漫畫/a.gif")?.moving != nil)
+        #expect(app.model.cell(of: "6.gif")?.moving == nil)
+    }
+
+    /// It was read while it was there, so the list knows all of it, and playing it would download it.
+    @Test func BROWSE_84_1_playsNoImageThatIsNotDownloadedAnyMore() async throws {
+        try folder.image("b.gif", frames: 3)
+        try folder.makeLibrary()
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        app.model.see(["b.gif"])
+        #expect(app.model.cell(of: "b.gif")?.moving != nil)
+        app.drive.setNotDownloaded(["b.gif"])
+
+        await app.refresh()
+
+        #expect(app.model.cell(of: "b.gif")?.moving == nil)
+        #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
+    }
+
+    @Test func BROWSE_84_1_playsOnlyTheSixNearestTheMiddle() async throws {
+        let photos = (0..<20).map { PhotoPath(String(format: "p%02d.gif", $0)) }
+        for photo in photos { try folder.image(photo.path, frames: 2) }
+        try folder.image("still.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["p02.gif"])
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        func moving() -> [PhotoPath] { photos.filter { app.model.cell(of: $0)?.moving != nil } }
+        #expect(moving() == [])
+        let drawn = DrawnCell(app.model, "p00.gif")
+
+        app.model.see(["still.png"] + photos[..<10])
+        #expect(moving() == [0, 1, 3, 4, 5, 6].map { photos[$0] })
+        #expect(try await app.wait { drawn.cell?.moving != nil })
+
+        app.model.see(Array(photos[10...]))
+        #expect(moving() == Array(photos[10..<16]))
+        #expect(try await app.wait { drawn.cell?.moving == nil })
+    }
+
+    /// The list has the tags of the image that was there.
+    @Test(arguments: [false, true])
+    func BROWSE_84_1_playsNoOtherFileInThePlaceOfAnImage(betweenReports: Bool) async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.image("a.gif", frames: 3)
+        try folder.image("b.gif", .blue, frames: 3, bytes: 9000)
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.gif": [restricted]])
+        try await app.add(folder)
+        await app.perform(.playsAnimated)
+        await app.perform(.hideRestricted)
+        app.model.see(["a.gif"])
+        await app.model.finishWork()
+        try #require(app.model.cell(of: "a.gif")?.moving != nil)
+        let thumbnail = try #require(app.model.cell(of: "a.gif")?.thumbnail)
+
+        if betweenReports { app.model.noLongerSees("a.gif") } else { app.model.see([]) }
+        try folder.remove("a.gif")
+        try folder.move("b.gif", to: "a.gif")
+        app.model.see(["a.gif"])
+
+        #expect(app.model.cell(of: "a.gif")?.moving == nil)
+        await app.model.finishWork()
+        #expect(app.model.cell(of: "a.gif")?.moving == nil)
+        #expect(app.model.cell(of: "a.gif")?.thumbnail == thumbnail)
+        await app.refresh()
+        #expect(app.photos == [])
     }
 
     // MARK: - The selected photo

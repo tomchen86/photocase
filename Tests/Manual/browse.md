@@ -108,7 +108,7 @@ The app has the lines of the folders from its own list and not from the system's
 3. Open three folders, choose another library, and come back: the three are still open. Fold the section `資料夾` and unfold it, press ⌘R, and press ⌃⌘S twice: the same. Start the app again: none is open.
 4. With VoiceOver, each folder is read out with its name and its number, an open one also with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.
 
-## BROWSE-35.3 What the system gives stays
+## BROWSE-35.4 What the system gives stays
 
 With `small`. A screenshot of each:
 
@@ -122,7 +122,7 @@ With `small`. A screenshot of each:
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, of `選集`, the settings, and the messages grows, and none is cut off without a way to read it |
 | Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.5, and for the one at `資料夾` that of `排序資料夾` |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
-| all | put `IMG_00300.gif` on the screen, and record two seconds | it stands still, with its mark `GIF` |
+| all | put `IMG_00300.gif` on the screen, and record two seconds, first as the app is, and then with `播放動圖` on, in the menu right after `以正方形顯示縮圖` (BROWSE-84.1) | it stands still at first, and then plays, both times with its mark `GIF`; it stands still again while two fingers change the size |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
 | all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
 
@@ -257,15 +257,15 @@ With a copy of `large` that has no `_photocase/cache`, in the Release configurat
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.
 
-## BROWSE-68.1 A stack looks like a few playing cards
+## BROWSE-68.2 A stack looks like its cover, with a number
 
 Make a folder with 18 portrait pages, one with 2 landscape photos, and one whose first file by name is a video, each beside 20 other photos of about the same dates, and make the three folders sets in their menus.
 
 1. On a Mac and on an iPhone, take a screenshot of the stacks at each of the five sizes, with square and with whole thumbnails, on a light and on a dark screen, and of the second size and the third one once more with a stack selected.
-2. Measure in the screenshots of the third and the fifth size, in widths of the cell: the cover is 0.56 wide and 0.75 high and turned 3° to the left, and the corners of the two behind are where the table has them, within one pixel. The set of two pages has one card behind the cover. The video has neither its mark nor another shape.
-3. The number of pages is at the lower right at the three larger sizes, has room there also as `10／18 頁` (search for ten of the pages), can be read on white and on black photos, and is not there at the two smaller ones. The tick and the colour of a selected stack are those of a photo beside it, and the number can still be read. A stack that gets a heart in its menu has it at the lower left of the cover at every size, and it can be seen on a light and on a dark screen, also beside the number and the tick.
-4. Pinch from the third to the fourth size and back, slowly. The cards grow with the photos around them, and nothing jumps when the fingers are lifted.
-5. Open the photo before a stack, go on to the cover, and close it: it fades out over the grid, and the stack is there as before, whole.
+2. In the screenshots each stack has the picture, the shape, and the corners that its first page has once `疊起套圖` is off, and nothing of another page can be seen. The one with the video has the number in the place of the video's mark.
+3. The number of pages is at the lower right, looks as `GIF` does on an animated image, also as `10／18 頁` (search for ten of the pages), can be read on white and on black photos, and is there at the three larger sizes at least; at a smaller one it is whole or not there. The tick and the colour of a selected stack are those of a photo beside it, and the number can still be read. A stack that gets a heart in its menu has it at the lower left at every size, as a photo has it.
+4. Pinch from the third to the fourth size and back, slowly. The stacks grow with the photos around them, and nothing jumps when the fingers are lifted.
+5. Open the photo before a stack, go on to the cover, and close it: it goes to its place as any photo does (VIEWER-18.2), and the stack is there as before, with its number.
 6. Let VoiceOver read a stack: `套圖`, its name, and the number of pages, and that it is selected where it is.
 7. Open the menu `排序`, on a Mac also in the menu bar: `疊起套圖` stands after the orders, with a mark while it is on, and is grey in a library without a set. In an open folder with photos `設為套圖` or `取消套圖` stands right after it, in both menus, and changes to the other one once it is chosen (BROWSE-83.1). Turn `疊起套圖` off and on in the middle of a scrolled grid: what was at the top stays there, or the stack that it is in. Scroll All Photos down by some screens, open a stack, and go back: the stack is where it was.
 8. Make all folders of `large` (BROWSE-34.3) sets with `photocase mark-sets`, and record on a Mac and on an iPhone: press All Photos, scroll for 10 seconds, pinch, and turn `疊起套圖` off and on. The grid comes, moves, and changes as quickly as BROWSE-34.3 says.

@@ -76,6 +76,7 @@ import SwiftUI
     /// The photo whose cell is empty, since it is open or on its way there.
     private var emptied: PhotoPath?
     private var watching: Task<Void, Never>?
+    private var isTop = false
 
     init(model: AppModel, behind: GridBehind, sectionAtTop: SectionAtTop) {
         (self.model, self.behind, self.sectionAtTop) = (model, behind, sectionAtTop)
@@ -91,6 +92,7 @@ import SwiftUI
     func update(_ index: Int?, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
         // A place that a person just left stays as it was while it slides away, but for what is hidden now.
         guard let index, index < model.grids.count, index < model.places.count else {
+            isTop = false
             // What the zoom draws would stay, also of a photo that is hidden now.
             endZoom()
             zoom.forget()
@@ -98,7 +100,7 @@ import SwiftUI
             return showCells()
         }
         let (new, inView) = (model.grids[index], model.inView)
-        let isTop = index == model.grids.count - 1
+        isTop = index == model.grids.count - 1
         let size = model.layout.size
         let (place, library) = (model.places[index], model.libraries.first(where: \.isOpen)?.id)
         // Asked even while no photo is drawn, or SwiftUI would not call again once there are thumbnails.
@@ -220,7 +222,17 @@ import SwiftUI
             keepStop()
         }
         zoom.forget()
+        stopPlaying()
         stopLink()
+    }
+
+    func stopPlaying() {
+        for (_, face) in view.faces { face.stopPlaying() }
+    }
+
+    /// The view is in a window again, or that can be seen. The model may have nothing new to say, so nobody else would call.
+    func goOnPlaying() {
+        if model.state(of: .playsAnimated).isOn == true { showCells() }
     }
 
     /// Whether a finger or a glide moves the grid, or it goes to another size, so that no photo comes in at this moment
@@ -258,20 +270,28 @@ import SwiftUI
     /// All photos for which one of the grid stands: itself, or the pages of its stack.
     func pages(of photo: PhotoPath) -> [PhotoPath] { arrangement.grid.stacks[photo]?.pages ?? [photo] }
 
+    func rest(_ face: PhotoFace) {
+        if case .animated = face.cell?.badge, let photo = face.photo, isTop, behind.grid === self {
+            model.noLongerSees(photo)
+        }
+        face.rest()
+    }
+
     func show(_ place: IndexPath, in face: PhotoFace) {
-        show(arrangement.photo(at: place), in: face, of: arrangement)
+        show(arrangement.photo(at: place), in: face, of: arrangement, plays: isTop && !zoom.isOn)
         // The zoom draws the photos itself.
         if zoom.isOn { face.layer.isHidden = true }
     }
 
-    func show(_ photo: PhotoPath?, in face: PhotoFace, of arrangement: GridArrangement) {
+    func show(_ photo: PhotoPath?, in face: PhotoFace, of arrangement: GridArrangement, plays: Bool = false) {
         // Without a cell the photo is gone or hidden, also where the list is still the old one.
+        var cell = photo.flatMap { self.cell(of: $0, in: arrangement) }
+        // The sheets of the zoom are made even before the fingers come down.
+        if cell?.moving != nil, !plays || behind.grid !== self || !view.isOnScreen { cell?.moving = nil }
         face.show(
-            photo, photo.flatMap { cell(of: $0, in: arrangement) },
-            isSelected: photo.map(model.selection.contains) == true, radius: arrangement.radius,
-            width: CGFloat(arrangement.layout.width), scale: view.pixels)
-        // A photo does not come out of a stack, which stays whole.
-        face.layer.isHidden = photo != nil && photo == emptied && face.cell?.cards == nil
+            photo, cell, isSelected: photo.map(model.selection.contains) == true, radius: arrangement.radius,
+            scale: view.pixels)
+        face.layer.isHidden = photo != nil && photo == emptied
     }
 
     /// Nil while the size changes: the photos are drawn elsewhere than where their cells are.
@@ -323,10 +343,7 @@ import SwiftUI
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
         endZoom()
-        // A symbol is not the photo, and no stack is, so it fades in and out over them.
-        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil,
-            face.cell?.cards == nil
-        else { return nil }
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
         #if os(iOS)
             return face.place(in: stage.layer)
         #else
@@ -767,7 +784,12 @@ import SwiftUI
         view.stopScrolling()
         arrival = nil
         zoom.begin(at: frame.midY - view.top)
-        if !isSettling { for (_, face) in view.faces { face.layer.isHidden = true } }
+        if !isSettling {
+            for (_, face) in view.faces {
+                face.stopPlaying()
+                face.layer.isHidden = true
+            }
+        }
         isSettling = false
         return true
     }

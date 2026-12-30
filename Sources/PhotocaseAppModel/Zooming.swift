@@ -101,7 +101,9 @@ extension AppModel {
 
     /// These photos are on the screen in the grid, the one nearest the middle first.
     public func see(_ photos: [PhotoPath]) {
+        let changed = kept.playsAnimated == true && seen != photos
         seen = photos
+        if changed { playInGrid() }
         guard sizeChange == nil, let holding, let section = section(of: holding.photo, at: restingLayout.size),
             !photos.contains(where: { gridOrder.places[$0].map(section.contains) == true })
         else { return }
@@ -146,6 +148,7 @@ extension AppModel {
         endChangeIfOver()
         change { $0.size = size }
         showSize()
+        playInGrid()
     }
 
     /// The size is reached at once. Fingers that are still there go on from it.
@@ -164,6 +167,7 @@ extension AppModel {
         let size = restingLayout.size
         let fade: SizeChange.Fade = reducesMotion ? .inPlace : surroundings.device == .mac ? .byWidth : .byClock
         sizeChange = SizeChange(sizes, from: size, fade)
+        playInGrid()
         heldBefore = holding
         guard let photo, let place = gridOrder.places[photo], let section = section(of: photo, at: size) else { return }
         // Its column as it is now, which can come from the change before.
@@ -176,6 +180,7 @@ extension AppModel {
     private func endChangeIfOver() {
         guard let sizeChange, sizeChange.isOver else { return }
         self.sizeChange = nil
+        playInGrid()
         // Back at the size where it began, the grid is as it was.
         holding = sizeChange.goal == sizeChange.start ? heldBefore : holding
         heldBefore = nil
@@ -185,6 +190,7 @@ extension AppModel {
     func letGo() {
         (sizeChange, heldBefore, textsShown) = (nil, nil, 1)
         if holding != nil { holding = nil }
+        playInGrid()
     }
 
     /// The photos of the grid are others now. Where the held one is gone, the next one of its section takes its place, or,
