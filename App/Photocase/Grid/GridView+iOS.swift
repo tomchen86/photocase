@@ -274,7 +274,9 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window != nil { takeKeys() }
+            guard window != nil else { return }
+            takeKeys()
+            controller?.goOnPlaying()
         }
 
         /// The arrow keys of an iPad go to the photos.

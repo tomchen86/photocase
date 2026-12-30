@@ -37,8 +37,11 @@ final class Thumbnail: @unchecked Sendable {
                 space: space, bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider, decode: nil,
                 shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
-        context.clear(CGRect(x: 0, y: 0, width: width, height: height))
-        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let whole = CGRect(x: 0, y: 0, width: width, height: height)
+        // A frame that is transparent has the ground of its thumbnail, which the core makes white.
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(whole)
+        context.draw(picture, in: whole)
         if let colors = space.copyPropertyList() {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, colors)
         }

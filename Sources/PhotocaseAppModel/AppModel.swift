@@ -1327,6 +1327,7 @@ extension AppModel {
         if let photo = viewing?.photo { keepInGrid(photo) }
         leaveWhatIsGone()
         showFilters()
+        playInGrid()
     }
 
     /// Selects no photo that the grid does not have, and brings none on the screen.
@@ -1357,7 +1358,10 @@ extension AppModel {
         }
         var new = Drawn(
             shown: shown, path: path, look: look, isFound: results.map(\.isFound), narrowedTo: results.map(\.wanted))
-        if let drawn, new.isElsewhere(than: drawn) { letGo() }
+        if let drawn, new.isElsewhere(than: drawn) {
+            forgetFilesInGrid()
+            letGo()
+        }
         let isPinching = fingers != nil
         if !atOnce, let drawn, drawn.isWaiting || drawn.shown !== shown || drawn.look.sets != sets,
             new.isSameLook(as: drawn), isPinching || isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
