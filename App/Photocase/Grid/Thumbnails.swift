@@ -12,7 +12,7 @@ final class Thumbnail: @unchecked Sendable {
     /// The same memory, for all that take no surface.
     let image: CGImage
 
-    fileprivate convenience init?(_ picture: CGImage) {
+    convenience init?(_ picture: CGImage) {
         let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
         self.init(width: picture.width, height: picture.height, space) {
             $0.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
@@ -114,10 +114,11 @@ final class Thumbnails: Sendable {
 enum MovingImage {
     /// Shows one frame after another until the task is cancelled, or the first one alone.
     /// - Returns: False where the system cannot read a frame.
-    @concurrent static func play(
-        _ file: URL, longerSide: Int, isStill: Bool, _ show: @MainActor @Sendable (CGImage) -> Void
+    @concurrent static func play<Frame: Sendable>(
+        _ file: URL, longerSide: Int, isStill: Bool, prepare: @Sendable (CGImage) -> Frame = { $0 },
+        _ show: @MainActor @Sendable (Frame) -> Void
     ) async -> Bool {
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return false }
+        guard !Task.isCancelled, let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return false }
         let count = CGImageSourceGetCount(source)
         guard count > 0 else { return false }
         let options: [CFString: Any] = [
@@ -131,7 +132,8 @@ enum MovingImage {
                 guard let image = CGImageSourceCreateThumbnailAtIndex(source, frame, options as CFDictionary) else {
                     return false
                 }
-                await show(image)
+                let prepared = prepare(image)
+                await show(prepared)
                 if count == 1 || isStill { return true }
                 // Where a frame came late, the ones after it do not hurry.
                 next = max(next + delays[frame], .now)

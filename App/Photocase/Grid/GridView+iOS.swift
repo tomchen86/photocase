@@ -464,7 +464,7 @@
         func collectionView(
             _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
-            (cell as? PhotoCell)?.face.rest()
+            if let cell = cell as? PhotoCell { rest(cell.face) }
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt place: IndexPath) {

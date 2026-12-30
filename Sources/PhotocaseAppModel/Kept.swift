@@ -16,6 +16,8 @@ struct Kept: Codable, Equatable, Sendable {
     /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
     /// read.
     var hidesFilterBar: Bool?
+    /// Off also where an earlier version wrote the file.
+    var playsAnimated: Bool?
     /// Whether videos stop at their end, and how many seconds a person goes back and on in them (VIEWER-42.1). Nil in what an
     /// earlier version wrote.
     var stopsVideos: Bool?

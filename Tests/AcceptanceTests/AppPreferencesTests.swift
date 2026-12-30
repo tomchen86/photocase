@@ -49,6 +49,7 @@ import Testing
             try await app.add(folder)
         }
         try await app.open("甲")
+        #expect(app.model.state(of: .playsAnimated).isOn == false)
         #expect(
             Shown(app)
                 == Shown(
@@ -58,6 +59,7 @@ import Testing
         app.model.show(.folder("旅行"))
         app.model.perform(.includeSubfolders)
         app.model.perform(.square)
+        app.model.perform(.playsAnimated)
         app.model.perform(.larger)
         app.model.perform(.filter)
         app.model.fold(.folders, true)
@@ -72,9 +74,12 @@ import Testing
         await app.restart()
 
         #expect(Shown(app) == changed)
+        #expect(app.model.state(of: .playsAnimated).isOn == true)
         #expect(app.libraries == ["*甲", "乙"])
         #expect(app.model.places == [.allPhotos])
         #expect(app.photos == ["旅行/a.png"])
+        try await app.open("乙")
+        #expect(app.model.state(of: .playsAnimated).isOn == true)
     }
 
     @Test func BROWSE_3_10_beginsWithThreeColumnsOnAnIPhone() async throws {
@@ -103,6 +108,7 @@ import Testing
         try await app.add(folder)
         app.model.perform(.larger)
         app.model.perform(.square)
+        app.model.perform(.playsAnimated)
         app.model.fold(.folders, true)
         app.model.sort(by: .rating)
         app.model.sortFolders(by: .count)
@@ -129,6 +135,7 @@ import Testing
                     folded: [.folders], order: PhotoOrder(.rating, ascending: false)))
         #expect(app.model.folderSortMenu.order == FolderOrder(.name, ascending: true))
         #expect(app.model.state(of: .loop).isOn == true && app.model.skipSeconds == 5)
+        #expect(app.model.state(of: .playsAnimated).isOn == false)
         #expect(app.photos == ["旅行/a.png"])
     }
 

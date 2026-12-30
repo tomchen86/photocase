@@ -103,6 +103,56 @@ private final class SlowDrive: CloudDrive {
         }
     }
 
+    @Test func looksAtNoImageWhileTheSwitchIsOff() async throws {
+        let drive = SlowDrive()
+        try await withLibrary(more: ["1.gif"], drive: drive) { model, _ in
+            await hide(model)
+            drive.isHeld = false
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(!drive.isAsked)
+            model.perform(.playsAnimated)
+            await model.finishWork()
+            #expect(drive.isAsked && model.cell(of: "1.gif")?.moving != nil)
+            model.perform(.playsAnimated)
+            drive.isHeld = false
+            model.see([])
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(!drive.isAsked && model.cell(of: "1.gif")?.moving == nil)
+        }
+    }
+
+    @Test func playsTheNextOneWhereAnImageMayNotPlay() async throws {
+        let images = (1...8).map { "動圖/\($0).gif" }
+        try await withLibrary(more: images) { model, library in
+            await hide(model)
+            // It has another size now, and nobody has read it.
+            try Data("another image".utf8).write(to: library.appendingPathComponent(images[0]))
+
+            model.perform(.playsAnimated)
+            model.see(images.map { PhotoPath($0) })
+            await model.finishWork()
+
+            let moving = images.filter { model.cell(of: PhotoPath($0))?.moving != nil }
+            #expect(moving == Array(images[1...6]))
+        }
+    }
+
+    @Test func playsNothingBehindAnOpenPhoto() async throws {
+        try await withLibrary(more: ["1.gif"]) { model, _ in
+            model.perform(.playsAnimated)
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+            model.view("旅行/a.png")
+            #expect(model.cell(of: "1.gif")?.moving == nil)
+            model.perform(.back)
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+        }
+    }
+
     /// It is so under the system's alerts, and while somebody only looks at the other apps.
     @Test func refreshesNothingWhereTheAppWasNotAway() async throws {
         try await withLibrary { model, _ in

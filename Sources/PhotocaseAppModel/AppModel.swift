@@ -117,7 +117,9 @@ public final class AppModel {
     public internal(set) var isQuitting = false
 
     /// Whether the system asks for less motion.
-    public var reducesMotion = false
+    public var reducesMotion = false { didSet { playInGrid() } }
+    public var savesPower = false { didSet { playInGrid() } }
+    public var isWindowVisible = true { didSet { if isWindowVisible != oldValue { playInGrid() } } }
 
     // MARK: What it is made from
 
@@ -127,7 +129,7 @@ public final class AppModel {
     @ObservationIgnored private(set) var left: [OpenLibrary] = []
     /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
     private(set) var shown: ShownPhotos? { didSet { cellsOfStacks = [:] } }
-    private(set) var thumbnails = ThumbnailTable() { didSet { cellsOfStacks = [:] } }
+    private(set) var cellFiles = CellFileTable() { didSet { cellsOfStacks = [:] } }
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
@@ -137,6 +139,8 @@ public final class AppModel {
     public var canChangePhotos: Bool { !isPartlyRead }
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
+    /// The animated images that play in the grid.
+    var moving: Set<PhotoPath> = []
     /// Whether `selection` has more than one photo or one stack, for whoever does not want to hear of each change of it.
     var areSeveralSelected = false
     /// The folders that the screen has as sets.
@@ -268,6 +272,9 @@ public final class AppModel {
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
+    /// What was found of their files, while each is on the screen.
+    @ObservationIgnored var foundInGrid: [PhotoPath: FileInPlace] = [:]
+    @ObservationIgnored var lookingAtGrid: Set<PhotoPath>?
     /// Tells the one nearest the middle at this moment. The view sets it, which tells the others only now and then.
     @ObservationIgnored public var photoInMiddle: (() -> PhotoPath?)?
 
@@ -374,6 +381,7 @@ public final class AppModel {
         let isOn: Bool? =
             switch command {
             case .square: kept.isSquare
+            case .playsAnimated: kept.playsAnimated == true
             case .includeSubfolders: kept.withSubfolders
             case .hideRestricted: kept.hidesRestricted
             case .stackSets: stacksSets
@@ -408,7 +416,7 @@ public final class AppModel {
         switch command {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
-        case .square, .hideRestricted: return true
+        case .square, .playsAnimated, .hideRestricted: return true
         case .stackSets: return shown != nil && !sets.isEmpty
         // What is set keeps the row there in a narrow window (FILTERBAR-25.1).
         case .filter: return hasGrid && viewer == nil && (tab == nil || !isFiltered && filterBar?.expression == nil)
@@ -450,7 +458,8 @@ public final class AppModel {
     /// where the refresh gave an equal list.
     public func cell(of photo: PhotoPath) -> Cell? {
         guard let item = shown?.item(photo) else { return nil }
-        return Cell(item, thumbnail: thumbnails[photo], isSquare: kept.isSquare)
+        let files = cellFiles.files(of: photo, moves: cellFiles.hasLooked && moving.contains(photo))
+        return Cell(item, files: files, isSquare: kept.isSquare)
     }
 
     /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.2).
@@ -666,6 +675,10 @@ public final class AppModel {
         case .larger: setSize(restingLayout.size + 1, around: photoInTheMiddle)
         case .smaller: setSize(restingLayout.size - 1, around: photoInTheMiddle)
         case .square: change { $0.isSquare.toggle() }
+        case .playsAnimated:
+            change { $0.playsAnimated = $0.playsAnimated != true }
+            open?.playsAnimated = kept.playsAnimated == true
+            playInGrid()
         case .includeSubfolders:
             change { $0.withSubfolders.toggle() }
             showPhotos()
@@ -788,6 +801,7 @@ public final class AppModel {
                 kept.libraries[0], changes, surroundings, downloads, work,
                 noteFolder: { [weak self] in await self?.note($0, of: library) },
                 tell: { [weak self] in self?.hear(of: $1, from: $0) })
+            open?.playsAnimated = kept.playsAnimated == true
             (path, otherPaths, asksForRow) = ([.allPhotos], [:], false)
             if tab != nil { tab = .library }
             fingers = nil
@@ -1241,7 +1255,10 @@ extension AppModel {
             if let photos { narrowing.follow(photos) }
             lookForText()
         }
-        if let new = open?.thumbnails, new !== thumbnails { thumbnails = new }
+        if let files = open?.files, files !== cellFiles {
+            cellFiles = files
+            lookAtGridAgain()
+        }
         if isPartlyRead != (open?.isPartlyRead == true) { isPartlyRead.toggle() }
         noteSets()
         leaveOutWhatIsHidden()
@@ -1269,6 +1286,7 @@ extension AppModel {
         showSidebar()
         showMain()
         showCover()
+        playInGrid()
     }
 
     /// The order of the place, and what can be chosen there: a set has but one (BROWSE-80.1).

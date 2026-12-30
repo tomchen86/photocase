@@ -54,7 +54,24 @@ import Synchronization
     private(set) var photos: PhotosToShow?
     /// What a person changed of the photos.
     let changes: PhotoChanges
-    private(set) var thumbnails = ThumbnailTable()
+    private(set) var files = CellFileTable()
+    private var findingAnimations: (thumbnails: ThumbnailTable, task: Task<CellFileTable, Never>)? {
+        didSet { oldValue?.task.cancel() }
+    }
+    var playsAnimated = false {
+        didSet {
+            findingAnimations = nil
+            guard playsAnimated, !files.hasLooked, let photos, let library else { return }
+            let before = files
+            let task = findAnimations(before.thumbnails, photos.whileShowing.items, in: library)
+            run { [self] in
+                let new = await task.value
+                guard !isLeft, !task.isCancelled, files === before else { return }
+                files = new
+                tell(self, .changed)
+            }
+        }
+    }
     private(set) var settings: SettingsEditing?
     /// What was wrong with the last opening or refresh.
     private(set) var problem: Problem?
@@ -91,7 +108,7 @@ import Synchronization
     /// The file without which a person wants to open the library, until it was opened.
     private var agreed: [String] = []
     private var known: KnownPhotos?
-    /// The thumbnails of `known`, which get to `thumbnails` together with the photos.
+    /// The thumbnails of `known`, which get to `files` together with the photos.
     private var knownThumbnails = ThumbnailTable()
     /// What the last save restricted, or tried to, until a refresh that began after it succeeds (BROWSE-32.1).
     private var restrictedBySave: [TagPath] = []
@@ -142,6 +159,7 @@ import Synchronization
     /// Another library is opened. A save goes on until its end, and so do the changes of photos.
     func leave() {
         isLeft = true
+        findingAnimations = nil
         changes.remove { $0.stage != .unsaved }
         changes.ofTags?.mayAsk = false
         refreshing?.cancel()
@@ -263,6 +281,18 @@ import Synchronization
 
     // MARK: - Which photos are shown
 
+    /// A new list replaces the whole answer, even when the refresh has only read part of it.
+    private func findAnimations(_ thumbnails: ThumbnailTable, _ photos: [PhotoItem], in library: Library)
+        -> Task<CellFileTable, Never>
+    {
+        if let findingAnimations, findingAnimations.thumbnails === thumbnails { return findingAnimations.task }
+        let task = Task { [drive = surroundings.cloudDrive] in
+            await CellFileTable.looking(thumbnails, for: photos, in: library, drive)
+        }
+        findingAnimations = (thumbnails, task)
+        return task
+    }
+
     private var version = 0
     private var shownVersion = 0
 
@@ -277,7 +307,17 @@ import Synchronization
             let (settled, photos) = await Self.photos(known, waiting, tagList, last: last, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             guard version == self.version else { continue }
-            (self.known, self.photos, thumbnails, shownVersion) = (settled, photos, knownThumbnails, version)
+            if files.thumbnails !== knownThumbnails {
+                if playsAnimated, !isLeft, let library {
+                    let task = findAnimations(knownThumbnails, settled.all.items, in: library)
+                    let new = await task.value
+                    guard version == self.version, !task.isCancelled else { continue }
+                    files = new
+                } else {
+                    files = CellFileTable(knownThumbnails)
+                }
+            }
+            (self.known, self.photos, shownVersion) = (settled, photos, version)
             changes.remove { $0.stage == .known }
             // At the same moment, so that no list and no change of a photo has one name while another has the other.
             changes.follow(toFollow, in: last)
@@ -319,9 +359,10 @@ import Synchronization
 
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
     private func forget() {
+        findingAnimations = nil
         version += 1
         (library, known, photos, settingsProblem, unreadable) = (nil, nil, nil, nil, [])
-        (thumbnails, knownThumbnails) = (ThumbnailTable(), ThumbnailTable())
+        (files, knownThumbnails) = (CellFileTable(), ThumbnailTable())
         noteHidden()
     }
 

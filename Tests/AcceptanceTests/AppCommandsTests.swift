@@ -10,6 +10,7 @@ import Testing
         .back: ("返回", "⌘["), .showAllPhotos: ("全部照片", "⌘1"), .showUnfiled: ("未歸檔", "⌘2"),
         .showAllTags: ("所有標籤", "⌘3"), .showUntagged: ("未標籤", "⌘4"), .refresh: ("重新整理", "⌘R"),
         .larger: ("放大縮圖", "⌘+"), .smaller: ("縮小縮圖", "⌘−"), .square: ("以正方形顯示縮圖", nil),
+        .playsAnimated: ("播放動圖", nil),
         .includeSubfolders: ("顯示子資料夾中的照片", "⌥⌘S"), .hideRestricted: ("隱藏私密照片", "⇧⌘H"),
         .sortMenu: ("排序", nil), .filter: ("篩選", "⌥⌘F"), .search: ("搜尋", "⌘F"),
     ]
@@ -39,6 +40,25 @@ import Testing
         }
     }
 
+    @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
+    func BROWSE_84_1_offersTheSwitchBesideSquare(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        let first = app.model.state(of: .playsAnimated)
+        #expect(first.title == "播放動圖" && first.key == nil && first.isOn == false)
+        #expect(!first.help.isEmpty && first.help != first.title)
+        #expect(first.isEnabled == app.model.state(of: .square).isEnabled)
+        let folder = try TestFolder()
+        try folder.image("a.png")
+        try folder.makeLibrary()
+        try await app.add(folder)
+        try app.view("a.png")
+        #expect(app.model.state(of: .playsAnimated).isEnabled == app.model.state(of: .square).isEnabled)
+        await app.perform(.playsAnimated)
+        #expect(app.model.state(of: .playsAnimated).isOn == true)
+        await app.perform(.playsAnimated)
+        #expect(app.model.state(of: .playsAnimated).isOn == false)
+    }
+
     @Test func BROWSE_33_3_namesTheTagThatAButtonTakesOff() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
@@ -55,7 +75,8 @@ import Testing
         await app.model.finishWork()
 
         let enabled = Command.allCases.filter { app.model.state(of: $0).isEnabled }
-        #expect(Set(enabled) == [.addLibrary, .libraryMenu, .larger, .smaller, .square, .hideRestricted])
+        #expect(
+            Set(enabled) == [.addLibrary, .libraryMenu, .larger, .smaller, .square, .playsAnimated, .hideRestricted])
     }
 
     @Test func BROWSE_33_3_goesToThePlacesOfTheSidebar() async throws {

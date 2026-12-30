@@ -107,7 +107,7 @@ extension AppModel {
     /// Nil where only a photo is left of the stack, or nothing.
     private func cell(ofStack drawn: PhotoStack, by cover: PhotoPath, in shown: ShownPhotos) -> Cell? {
         // Asked each time, so that a view hears when it is another.
-        _ = thumbnails
+        _ = cellFiles
         if let known = cellsOfStacks[cover], known.stack == drawn { return known.cell }
         // A view can still have a grid of before.
         let isNow = photos.contains { $0.stacks[cover] == drawn }

@@ -24,6 +24,9 @@ import SwiftUI
     private var size = CGSize.zero
     private var isResting = true
     private var loading: Task<Void, Never>?
+    private var playing: Task<Void, Never>?
+
+    deinit { playing?.cancel() }
 
     init() {
         picture.masksToBounds = true
@@ -59,6 +62,7 @@ import SwiftUI
         (self.photo, self.cell, self.radius, isResting) = (photo, cell, radius, false)
         self.isSelected = isSelected
         if isOther { if let stack { load(stack, stays: stays) } else { load(cell?.thumbnail) } }
+        if cell?.moving != old?.moving || isOther && cell?.moving != nil { play(cell?.moving) }
         if cell?.symbol != old?.symbol { show(cell?.symbol.flatMap { Self.symbol($0, scale) }, in: &symbol, scale) }
         if cell?.badge != old?.badge { show(cell?.badge.flatMap { Self.badge($0, scale) }, in: &badge, scale) }
         if cell?.isFavorite != old?.isFavorite {
@@ -81,6 +85,27 @@ import SwiftUI
 
     private func stop() {
         loading?.cancel()
+        playing?.cancel()
+        playing = nil
+    }
+
+    /// The zoom hides the cell but keeps it for when it ends.
+    func stopPlaying() {
+        guard cell?.moving != nil else { return }
+        cell?.moving = nil
+        play(nil)
+    }
+
+    private func play(_ file: URL?) {
+        playing?.cancel()
+        playing = nil
+        picture.contents = shown?.surface
+        guard let file else { return }
+        playing = Task { [weak self] in
+            _ = await MovingImage.play(file, longerSide: 400, isStill: false, prepare: Thumbnail.init) { frame in
+                if !Task.isCancelled, let frame { self?.picture.contents = frame.surface }
+            }
+        }
     }
 
     func layOut(in size: CGSize) {

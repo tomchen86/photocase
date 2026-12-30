@@ -85,6 +85,10 @@ struct MainView: View {
             .task { model.start() }
             .task { await FileActions.follow(model) }
             .onChange(of: reducesMotion, initial: true) { model.reducesMotion = reducesMotion }
+            .onAppear { model.savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                model.savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
             #if os(macOS)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     wasAway = true

@@ -168,6 +168,7 @@ extension AppModel {
         keepInGrid(viewing.photo)
         showViewer()
         closePanel()
+        playInGrid()
         look()
         showTexts()
     }
@@ -201,6 +202,7 @@ extension AppModel {
             keepInGrid(photo)
         }
         forgetPhoto()
+        playInGrid()
         showTexts()
     }
 
@@ -458,7 +460,7 @@ extension AppModel {
         let place = viewing?.places[photo]
         var drawing = PhotoDrawing(
             kind: kind(of: item, place, folder.appendingPathComponent(photo.path, isDirectory: false)),
-            thumbnail: thumbnails[photo], version: place.hashValue, name: item.name)
+            thumbnail: cellFiles.thumbnails[photo], version: place.hashValue, name: item.name)
         if let width = item.width, let height = item.height { drawing.pixels = CGSize(width: width, height: height) }
         return drawing
     }

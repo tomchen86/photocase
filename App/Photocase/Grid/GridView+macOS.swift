@@ -258,16 +258,31 @@
 
         override func viewWillMove(toWindow window: NSWindow?) {
             super.viewWillMove(toWindow: window)
+            NotificationCenter.default.removeObserver(
+                self, name: NSWindow.didChangeOcclusionStateNotification, object: self.window)
             if window == nil { controller?.viewLeavesWindow() }
         }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if let window {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification,
+                    object: window)
+                visibilityChanged()
+            }
             // The arrow keys go to the photos until a person presses something else. The grid of the place before still has
             // them when this one comes, and takes them along when it goes.
             if let window, window.firstResponder === window || window.firstResponder is GridView {
                 window.makeFirstResponder(self)
             }
+        }
+
+        @objc private func visibilityChanged() {
+            guard let controller else { return }
+            controller.model.isWindowVisible = isOnScreen
+            guard controller.model.state(of: .playsAnimated).isOn == true else { return }
+            if isOnScreen { controller.watch() } else { controller.stopPlaying() }
         }
 
         override func keyDown(with event: NSEvent) {
@@ -367,7 +382,7 @@
             _ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
             forRepresentedObjectAt place: IndexPath
         ) {
-            (item as? PhotoItem)?.photoView.face.rest()
+            if let item = item as? PhotoItem { rest(item.photoView.face) }
         }
     }
 

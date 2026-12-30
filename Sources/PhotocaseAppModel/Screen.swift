@@ -386,6 +386,8 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
+    /// The animated image that moves in the grid, or nil for one that stands still.
+    public var moving: URL?
     /// What assistive technology calls the photo or the stack.
     public var name: String
     /// Those of a stack, the cover first, which lie there instead of the thumbnail (BROWSE-68.1). Nil for a photo.
@@ -413,13 +415,15 @@ public struct Cell: Equatable, Sendable {
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String, cards: [Card]? = nil,
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String,
+        cards: [Card]? = nil,
         isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
+        self.moving = moving
         self.name = name
         self.cards = cards
         self.isFavorite = isFavorite
@@ -464,7 +468,7 @@ public struct FileMenuItem: Equatable, Sendable {
 public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
-    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
+    case refresh, larger, smaller, square, playsAnimated, includeSubfolders, hideRestricted, sortMenu, stackSets
     /// The menu for the order of the folders.
     case folderSortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate
