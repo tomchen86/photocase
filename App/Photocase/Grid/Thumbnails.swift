@@ -12,15 +12,9 @@ final class Thumbnail: @unchecked Sendable {
     /// The same memory, for all that take no surface.
     let image: CGImage
 
-    convenience init?(_ picture: CGImage) {
+    init?(_ picture: CGImage) {
+        let (width, height) = (picture.width, picture.height)
         let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
-        self.init(width: picture.width, height: picture.height, space) {
-            $0.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
-        }
-    }
-
-    /// - Parameter draw: Gets an empty picture.
-    init?(width: Int, height: Int, _ space: CGColorSpace, _ draw: (CGContext) -> Void) {
         guard
             let surface = IOSurface(properties: [
                 .width: width, .height: height, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA,
@@ -44,7 +38,7 @@ final class Thumbnail: @unchecked Sendable {
                 shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
         context.clear(CGRect(x: 0, y: 0, width: width, height: height))
-        draw(context)
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
         if let colors = space.copyPropertyList() {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, colors)
         }

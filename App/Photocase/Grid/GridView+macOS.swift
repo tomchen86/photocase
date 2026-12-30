@@ -106,12 +106,6 @@
         var covered: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
-        /// What is behind the photos.
-        var ground: CGColor {
-            var color = CGColor.clear
-            effectiveAppearance.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.cgColor }
-            return color
-        }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
         /// The wheel of a mouse tells of no end, so the grid is at rest once it has not moved for a moment.
         var isMoving: Bool { lastScroll.map { ContinuousClock.now - $0 < .milliseconds(250) } ?? false }
@@ -244,11 +238,6 @@
             if isStep { lastScroll = .now }
             if !isStep { isScrolling = notification.name == NSScrollView.willStartLiveScrollNotification }
             if isStep != isScrolling, controller?.isPinching == false { controller?.endZoom() }
-        }
-
-        override func viewDidChangeEffectiveAppearance() {
-            super.viewDidChangeEffectiveAppearance()
-            controller?.zoom.change()
         }
 
         override var acceptsFirstResponder: Bool { true }
