@@ -62,6 +62,8 @@
 
         override func reflectScrolledClipView(_ clip: NSClipView) {
             super.reflectScrolledClipView(clip)
+            // A grid that still glides after a scroll goes on under the zoom.
+            controller?.zoom.stayOnScreen()
             controller?.watch()
         }
     }
@@ -81,10 +83,12 @@
             register(HeadView.self, forSupplementaryViewOfKind: GridPlacing.head, withIdentifier: HeadView.name)
             (dataSource, delegate) = (controller, controller)
             addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch)))
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(scrolls), name: NSScrollView.willStartLiveScrollNotification, object: nil)
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(isScrolled), name: NSScrollView.didLiveScrollNotification, object: nil)
+            for name in [
+                NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                NSScrollView.didEndLiveScrollNotification,
+            ] {
+                NotificationCenter.default.addObserver(self, selector: #selector(scrolls), name: name, object: nil)
+            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -97,10 +101,17 @@
         /// Nothing but the viewport changes with that of a Mac.
         var windowSize: CGSize { .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        func insetAtTop(of plan: GridPlan) -> CGFloat { insets.top }
         /// How far the bars reach into it from above.
         var covered: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
+        /// What is behind the photos.
+        var ground: CGColor {
+            var color = CGColor.clear
+            effectiveAppearance.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.cgColor }
+            return color
+        }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
         /// The wheel of a mouse tells of no end, so the grid is at rest once it has not moved for a moment.
         var isMoving: Bool { lastScroll.map { ContinuousClock.now - $0 < .milliseconds(250) } ?? false }
@@ -109,6 +120,14 @@
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems().compactMap { place in
                 (item(at: place) as? PhotoItem).map { (place, $0.photoView.face) }
+            }
+        }
+
+        /// Shows everything that is no photo so strong.
+        func showTexts(_ strength: Double) {
+            for item in visibleItems() where item is TileItem { item.view.alphaValue = strength }
+            for head in visibleSupplementaryViews(ofKind: GridPlacing.head) {
+                (head as? HeadView)?.alphaValue = strength
             }
         }
 
@@ -153,6 +172,7 @@
             // The system asks for a menu by itself only with the right button.
             if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
             guard let controller else { return }
+            controller.endZoom()
             window?.makeFirstResponder(self)
             let place = convert(event.locationInWindow, from: nil)
             let keys = SelectionKeys(event.modifierFlags)
@@ -210,23 +230,36 @@
             switch fingers.state {
             case .began, .changed:
                 controller?.pinch(to: 1 + fingers.magnification, at: point(fingers.location(in: self)))
-            case .ended, .cancelled, .failed: controller?.endPinch()
+            case .ended, .cancelled, .failed: controller?.endPinch(isCancelled: fingers.state != .ended)
             default: break
             }
         }
 
+        /// Between the beginning and the end of a scroll. The wheel of a mouse has neither.
+        private var isScrolling = false
+
         @objc private func scrolls(_ notification: Notification) {
-            if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
+            guard notification.object as? NSScrollView == enclosingScrollView else { return }
+            let isStep = notification.name == NSScrollView.didLiveScrollNotification
+            if isStep { lastScroll = .now }
+            if !isStep { isScrolling = notification.name == NSScrollView.willStartLiveScrollNotification }
+            if isStep != isScrolling, controller?.isPinching == false { controller?.endZoom() }
         }
 
-        @objc private func isScrolled(_ notification: Notification) {
-            if notification.object as? NSScrollView === enclosingScrollView { lastScroll = .now }
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            controller?.zoom.change()
         }
 
         override var acceptsFirstResponder: Bool { true }
 
         /// A photo that was open before it has been closed.
         func takeKeys() { window?.makeFirstResponder(self) }
+
+        override func viewWillMove(toWindow window: NSWindow?) {
+            super.viewWillMove(toWindow: window)
+            if window == nil { controller?.viewLeavesWindow() }
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -279,6 +312,7 @@
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
+            controller?.endZoom()
             guard let controller, let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
             else { return nil }
@@ -308,6 +342,7 @@
             let item = collectionView.makeItem(withIdentifier: name, for: place)
             (item as? PhotoItem)?.show(place, self)
             (item as? TileItem)?.show(tile(at: place))
+            if !isPhoto(place) { item.view.alphaValue = wantedStrength }
             return item
         }
 
@@ -317,6 +352,7 @@
         ) -> NSView {
             let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: HeadView.name, for: place)
             (view as? HeadView)?.show(head(of: place.section), isPressed: isHeadPressed(of: place.section))
+            view.alphaValue = wantedStrength
             return view
         }
 
@@ -406,11 +442,16 @@
     private final class TileItem: NSCollectionViewItem {
         static let name = NSUserInterfaceItemIdentifier("place")
 
-        override func loadView() { view = NSHostingView(rootView: AnyView(EmptyView())) }
+        override func loadView() { view = TileView(rootView: AnyView(EmptyView())) }
 
         func show(_ tile: some View) {
             (view as? NSHostingView<AnyView>)?.fill(with: tile)
         }
+    }
+
+    private final class TileView: NSHostingView<AnyView> {
+        /// A card that has faded out for a zoom is not there. The system would still have it pressed.
+        override func hitTest(_ point: NSPoint) -> NSView? { alphaValue > 0 ? super.hitTest(point) : nil }
     }
 
     /// A text of the grid.
@@ -430,9 +471,10 @@
         private var isPressed = false
 
         /// It lies over the photos, which can be pressed through it, but for the title of the folders, where that is not under
-        /// the bar.
+        /// the bar, and has not faded out for a zoom.
         override func hitTest(_ point: NSPoint) -> NSView? {
-            guard isPressed, let grid = superview as? GridView, point.y > grid.top + grid.covered else { return nil }
+            guard isPressed, alphaValue > 0, let grid = superview as? GridView, point.y > grid.top + grid.covered
+            else { return nil }
             return super.hitTest(point)
         }
 
@@ -446,7 +488,7 @@
         /// Shows a view in the size that the grid gives it, whatever bar is above.
         fileprivate func fill(with view: some View) {
             (sizingOptions, safeAreaRegions) = ([], [])
-            rootView = AnyView(view)
+            rootView = AnyView(view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         }
     }
 

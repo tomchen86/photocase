@@ -41,6 +41,9 @@ struct Look: Equatable {
     var period: DatePeriod? {
         order.key != .taken ? nil : size < 2 ? .year : size < 4 ? .month : .day
     }
+
+    /// The same, or nil where the grid is one run (BROWSE-62.1).
+    var sectionPeriod: DatePeriod? { tab == nil ? period : nil }
 }
 
 extension PhotoOrder {
@@ -86,7 +89,7 @@ extension Grid {
             insideTitle: inside.isEmpty ? nil : insideTitle,
             insideCount: inside.isEmpty ? nil : text("\(inside.count) 個"), isInsideFolded: isInsideFolded,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
-            sections: Self.sections(photos, isNarrow ? nil : look.period, shown.dates),
+            sections: Self.sections(photos, look.sectionPeriod, shown.dates),
             stacks: photos.stacks,
             emptyText: emptyText)
         // The page of All Tags has no photos to count.

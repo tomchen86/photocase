@@ -315,8 +315,10 @@ public struct GridLayout: Equatable, Sendable {
     /// The points between two thumbnails, and those at the left and the right edge of the grid, before `scale`.
     public var spacing: Double
     public var edge: Double
-    /// How much larger than that the whole grid is drawn: 1 unless two fingers are on it.
+    /// How much larger than that the whole grid is drawn: 1 at rest.
     public var scale: Double
+    /// How wide a column is, a thumbnail with the space beside it, before `scale`.
+    public var column: Double { width + spacing }
 
     public init(size: Int, columns: Int, width: Double, spacing: Double, edge: Double, scale: Double) {
         self.size = size
@@ -325,6 +327,54 @@ public struct GridLayout: Equatable, Sendable {
         self.spacing = spacing
         self.edge = edge
         self.scale = scale
+    }
+}
+
+/// The photos in the columns of one size, as they are drawn now. While the size changes, two of them or more lie over each
+/// other (BROWSE-13.2).
+public struct GridLayer: Equatable, Sendable {
+    /// `scale` is how much wider a column is drawn than at rest.
+    public var layout: GridLayout
+    /// From 0 to 1, over what lies beneath.
+    public var strength: Double
+    /// Where the photo is that is held (BROWSE-55.1), or nil where none is.
+    public var held: HeldPlace?
+    /// Another section that has empty places from the change before, at the size at which this change began, or nil
+    /// (BROWSE-55.1).
+    public var earlier: EarlierPlaces?
+
+    public struct EarlierPlaces: Equatable, Sendable {
+        /// The photo that was held in that section.
+        public var photo: PhotoPath
+        /// How many places stay empty before the first photo of its section.
+        public var emptyPlaces: Int
+
+        public init(photo: PhotoPath, emptyPlaces: Int) {
+            self.photo = photo
+            self.emptyPlaces = emptyPlaces
+        }
+    }
+
+    public struct HeldPlace: Equatable, Sendable {
+        /// From 0.
+        public var column: Int
+        /// How many places stay empty before the first photo of its section.
+        public var emptyPlaces: Int
+        /// The middle of the photo as it is drawn, in points from the left edge of the grid.
+        public var middle: Double
+
+        public init(column: Int, emptyPlaces: Int, middle: Double) {
+            self.column = column
+            self.emptyPlaces = emptyPlaces
+            self.middle = middle
+        }
+    }
+
+    public init(layout: GridLayout, strength: Double, held: HeldPlace?, earlier: EarlierPlaces? = nil) {
+        self.layout = layout
+        self.strength = strength
+        self.held = held
+        self.earlier = earlier
     }
 }
 

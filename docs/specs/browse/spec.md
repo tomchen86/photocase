@@ -465,7 +465,7 @@ IF the folder that is shown has no photos any more, or the category or the tag t
 
 ### Requirement: BROWSE-12.1 The thumbnails have five sizes
 
-The app SHALL show the thumbnails in one of five sizes, in as many columns as fit where a thumbnail is at least as wide as the table says, but at least one, each as wide as fills the row, and SHALL change to the next larger or smaller size, where there is one, by a menu, by ⌘+ and ⌘−, and by pinching (BROWSE-13.1).
+The app SHALL show the thumbnails in one of five sizes, in as many columns as fit where a thumbnail is at least as wide as the table says, but at least one, each as wide as fills the row, and SHALL change to the next larger or smaller size, where there is one, by a menu, by ⌘+ and ⌘−, and by pinching (BROWSE-13.2).
 
 | Layout | Smallest widths of the five sizes, in points | Between thumbnails | At the edges |
 |---|---|---|---|
@@ -489,55 +489,180 @@ The app SHALL show the thumbnails in one of five sizes, in as many columns as fi
 - **THEN** the sizes are the fourth, the fifth, and the fifth, and then the fourth, the third, the second, the first, and the first
 - **AND** a larger one cannot be asked for at the fifth, nor a smaller one at the first
 
-### Requirement: BROWSE-13.1 What a pinch shows
+### Requirement: BROWSE-13.2 What a pinch shows
 
-WHILE two fingers are on the grid, the app SHALL draw the thumbnails as much larger or smaller than they were as the fingers are farther apart or closer than when they came down, but not below 0.85 times the smallest size or above 1.25 times the largest, SHALL do so in the columns of the size whose thumbnails are nearest to that by ratio, and of equally near ones in those of the size nearest to the one it had, and WHEN the fingers are lifted, SHALL go to that size without changing the columns.
+WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbnail with the space beside it, as much wider or narrower than they were as the fingers are farther apart or closer than when they came down, but past the smallest and past the largest size only by 0.15 times as much as the fingers ask, to no less than 0.95 times the one and no more than 1.25 times the other, SHALL draw the two sizes between whose widths that is over each other, both with columns of that width and the one with more columns beneath, and past the smallest size, beneath it, one with two more columns, at which the grid never stays, so that no side of the grid is empty, and WHEN the fingers are lifted, SHALL glide to the one of the five sizes, however many away, whose columns are nearest by ratio to the width that they would have 0.1 seconds later at the speed that the fingers had in the last 0.05 seconds, and of equally near ones to the one nearest to the size it had, slower and slower and never past it, with 1/e of the way left after 0.15 seconds and nothing after 0.9 seconds. Fingers that rested, a tap, a menu, and a key have no speed, and with less motion (BROWSE-56.1) the grid goes to the same size.
 
 #### Scenario: fingers that move
 
-- **WHEN** the grid is 1000 points wide and has the third size, whose thumbnails are 156 wide, beside 120.25 and 238, and the fingers are as far apart as the first column says, one after another without being lifted
-- **THEN** the grid has the size and the columns of its row, drawn at the scale of its row
+- **WHEN** the grid is 1000 points wide and has the third size, whose columns are 164 wide, beside 122.25 and 246, and the fingers are as far apart as the first column says, one after another without being lifted
+- **THEN** the grid is drawn as its row says, and would go to the size of its row if they rested and were lifted
 
-| Fingers | Size | Columns | Scale |
+| Fingers | Columns that are drawn, those beneath first | Width of a column | Size to go to |
 |---|---|---|---|
-| 1.2 | third | 6 | 1.2 |
-| 1.3 | fourth | 4 | 0.852 |
-| 1.4 | fourth | 4 | 0.918 |
-| 1.1 | third | 6 | 1.1 |
-| 1.8 | fifth | 3 | 0.878 |
-| 10 | fifth | 3 | 1.25 |
-| 0.9 | third | 6 | 0.9 |
-| 0.8 | second | 8 | 1.038 |
-| 0.1 | first | 11 | 0.85 |
+| 1.2 | 6, 4 | 196.8 | third |
+| 1.24 | 6, 4 | 203.36 | fourth |
+| 1.4 | 6, 4 | 229.6 | fourth |
+| 1.5 | 4 | 246 | fourth |
+| 1.8 | 4, 3 | 295.2 | fifth |
+| 10 | 3 | 410 | fifth |
+| 0.9 | 8, 6 | 147.6 | third |
+| 0.8 | 8, 6 | 131.2 | second |
+| 0.5 | 13, 11 | 87.87 | first |
+| 0.1 | 13, 11 | 84.46 | first |
+
+#### Scenario: the sides
+
+- **WHEN** the grid is 300, 1000, or 1733 points wide, or 402 on an iPhone, and is pinched from each size, around a photo in each column, to a fifth and to four times
+- **THEN** at each moment the columns that are drawn reach from the left edge to the right one
 
 #### Scenario: the fingers are lifted
 
-- **WHEN** the same grid is pinched to 1.4, or to 1.2, and the fingers are lifted
-- **THEN** it has the fourth size with 4 columns, or the third with 6, at the scale 1, and has it again after a restart
+- **WHEN** the grid that is 1000 points wide is pinched from the third size to 1.4, or to 1.2, and the fingers rest and are lifted
+- **THEN** it has the fourth size with 4 columns, or the third with 6, and has it again after a restart
+- **AND** lifted at 1.375, where the four columns are drawn at 0.917 of their size, they are at 0.969 after 0.15 seconds, and at 1 after 0.9, and larger in each picture than in the one before
+
+#### Scenario: a quick pinch
+
+- **WHEN** the grid is 1200 points wide, where the five sizes have 14, 10, 7, 5, and 3 columns, is pinched from the size of the first column, and the fingers are lifted at the second while they move as much in a second as the third says, with and without less motion
+- **THEN** it goes to the size of its row
+
+| From | Fingers | In a second | Goes to |
+|---|---|---|---|
+| 3 columns | 0.565 | −2 | 7 columns |
+| 3 columns | 0.565 | 0 | 5 columns |
+| 3 columns | 0.626 | 1.7 | 3 columns |
+| 3 columns | 0.626 | 0 | 5 columns |
+| 3 columns | 0.7 | −4 | 10 columns |
+| 3 columns | 0.5 | −9 | 14 columns |
+| 14 columns | 1.5 | 40 | 3 columns |
+
+#### Scenario: fingers that come down while the grid glides
+
+- **WHEN** two fingers come down 0.1 seconds after ⌘+ and rest
+- **THEN** the grid stands still where it is drawn then
 
 #### Scenario: a window with one column for three sizes
 
 - **WHEN** the grid is 300 points wide, has the fifth size, and two fingers come down and are lifted without moving
 - **THEN** it still has the fifth size
 
-### Requirement: BROWSE-14.1 (manual) The grid follows the fingers as one piece
+### Requirement: BROWSE-55.1 The photo that is held keeps its place
 
-WHILE a person pinches, the app SHALL scale the whole grid as one piece around the photo under the fingers, SHALL stop wherever the fingers stop, SHALL change the columns with a crossfade of about 0.2 seconds in which the photo under the fingers stays at its height, and after the fingers are lifted SHALL glide to the size in less than 0.6 seconds, without a jump and without going past it, and WHEN the size changes by a menu or a key, SHALL glide to it in the same way around the photo in the middle of the screen.
+WHEN the size of the thumbnails changes, the app SHALL hold one photo until the size is reached, the one nearest to the fingers, or the one that was tapped (BROWSE-15.1), or, by a menu or a key, the one nearest to the middle of the screen, SHALL put it, at each size, into the column in which its middle was when the change began, with as many empty places before the first photo of its section as that takes, SHALL lead its middle in a straight line, by the width of the columns, from its place at one size to its place at the next, SHALL draw the size at which the change began with every section as it was before, SHALL leave the photos in these columns, by which the arrow keys go too (BROWSE-19.1), from above or below an empty place to the first photo, until the size changes again, the grid gets another place, order, or width, or no photo of that section is on the screen any more, and SHALL then move none that is, and WHERE the held photo leaves the grid, SHALL hold in its place the next one of its section, or, where it was the last, the one before it.
 
-#### Scenario: a slow pinch, held halfway
+#### Scenario: the column at each size
 
-- **WHEN** a library of 2,000 photos is pinched slowly from the third size to 1.1 and held, on to 1.4 and held, and the fingers are lifted, on an iPhone and on an iPad, and the screen is recorded (`Tests/Manual/browse.md`)
-- **THEN** the grid stands still while the fingers do, the columns change once, and the photo that was under the fingers is within 8 points of its height at every frame
+- **WHEN** the grid is 1000 points wide, has one section and the third size, and is pinched around the 15th photo, which is in the third of six columns
+- **THEN** the photo is, at each size, in the column of its row, and as many places are empty before the first photo as its row says
 
-#### Scenario: a trackpad
+| Size | Columns | Column of the photo | Empty places |
+|---|---|---|---|
+| first | 11 | fifth | 1 |
+| second | 8 | fourth | 5 |
+| third | 6 | third | 0 |
+| fourth | 4 | second | 3 |
+| fifth | 3 | second | 2 |
 
-- **WHEN** a person does the same with the trackpad of a Mac
-- **THEN** it looks the same
+- **AND** its middle is 418 points from the left edge at the third size, 377 at the fourth, and 397.5 halfway between them
+- **AND** the numbers are the same after the pinch has gone to another size first
+
+#### Scenario: afterwards
+
+- **WHEN** the fingers are lifted at the fourth size, and then a photo that comes first in the order arrives with a refresh
+- **THEN** the photo is still in the second column, with two empty places before the first one
+- **AND** in another place, sorted the other way round, or in a wider window, every section begins in the first column again
+
+#### Scenario: out of sight
+
+- **WHEN** a section with `a1` to `a8` stands above one with `b10` to `b19`, in four columns with two empty places before `b10`, and the grid is scrolled until only `b19` is seen of the second, and then until only photos of the first are
+- **THEN** the two places are still empty at first, and then `b10` is in the first column, and no photo that is on the screen has moved
+
+#### Scenario: another section after that
+
+- **WHEN** in the same grid, with the two empty places, two fingers come down on `a2`, move to 0.9, and back to 1, and are lifted
+- **THEN** the two places before `b10` are empty in the four columns all the time, and still are afterwards, and none is in the six columns beneath
+- **AND** lifted at 0.66 instead, at the third size, one place is empty before `a1` and none before `b10`
+
+#### Scenario: the held photo leaves
+
+- **WHEN** 40 photos `10` to `49` have three empty places before the first in four columns, for `24` in the second column, and `24` is deleted, and then all after it
+- **THEN** `25` is in the second column with three empty places, and then `23` in the first with three
+- **AND** where `24` is hidden while two fingers hold it, `25` is held in its place at once
+
+#### Scenario: sections of another length
+
+- **WHEN** three photos were taken in February and five in January of 2026, newest first, and the grid is pinched from the third size to the second around the third photo of January
+- **THEN** it goes from the third of six columns to the fourth of eight, with six empty places before the first photo of 2026, also while both sizes are drawn
+
+#### Scenario: the arrow keys
+
+- **WHEN** a section with `a1` to `a8` stands above one with `b10` to `b19`, in four columns with two empty places before `b10`
+- **THEN** the key down goes from `a5` to `b10` and from `b11` to `b15`, and the key up from `b12`, below an empty place, to `b10`, and from `b10` to `a7`
+
+#### Scenario: a key pressed twice
+
+- **WHEN** ⌘+ is pressed, and again 0.1 seconds later
+- **THEN** the photo that was nearest to the middle of the screen before the first press is held until the grid is still
+
+### Requirement: BROWSE-56.1 One size fades into the next
+
+WHILE the size of the thumbnails changes, by fingers, a tap, a menu, or a key, the app SHALL, on a Mac, draw the two sizes (BROWSE-13.2) as strong as the first table says for the width of the columns, whether or not it changes just then, SHALL, on an iPhone and an iPad, draw the one with more columns whole from the first moment and let those with fewer come in over it or go, evenly in 0.7 seconds, also while the fingers rest, once the fingers have gone a tenth of the way to the next size, and the other way round once they have gone a tenth of the way back, SHALL let everything in the grid that is no photo, the labels and also the folders, the categories, and the tags above the photos, fade out in 0.15 seconds, and in again in 0.2 seconds once the size is reached, but WHERE no photo is on the screen, as where folders fill it, SHALL leave all that is there as it is and give the photos each size at once, and WHILE the system asks for less motion, SHALL instead draw each size only as it is at rest, and fade in 0.25 seconds from one to the next as soon as that is the nearest, or the one to go to.
+
+On a Mac, of a way of 1 from the size with fewer columns to the one with more:
+
+| Way | The one with more columns, beneath | The one with fewer, over it |
+|---|---|---|
+| 0 | 0 | 1 |
+| 0.1 | 0.037 | 0.99 |
+| 0.25 | 0.200 | 0.938 |
+| 0.5 | 0.611 | 0.75 |
+| 0.75 | 0.948 | 0.438 |
+| 0.9 | 1 | 0.19 |
+| 1 | 1 | 0 |
+
+At a way w between these, the one beneath has 3p² − 2p³, where p is w / 0.87 and at most 1, and the one over it 1 − w².
+
+#### Scenario: on a Mac
+
+- **WHEN** the grid is 1000 points wide, and is pinched from the third size to 1.25, or from the fourth to 0.8333, halfway between the two
+- **THEN** the third size is drawn with 0.611 and the fourth over it with 0.75, at once and also after two seconds in which the fingers rest
+
+#### Scenario: on an iPhone and an iPad, apart
+
+- **WHEN** the same grid is pinched from the third size to 1.2, and the fingers rest
+- **THEN** the third size stays whole, and the fourth is drawn over it with 0.5 after 0.35 seconds and with 1 after 0.7
+- **AND** pinched only to 1.04, less than a tenth of the way, the fourth does not come
+
+#### Scenario: on an iPhone and an iPad, together
+
+- **WHEN** it is pinched to 0.99 and rests, and then to 0.9 and rests
+- **THEN** at 0.99 the second size is at once whole beneath the third, so that the sides are filled, and the third is still whole after a second, and at 0.9 the third has 0.5 after 0.35 seconds and is gone after 0.7
 
 #### Scenario: a key
 
-- **WHEN** ⌘+ and ⌘− are pressed on a Mac, halfway down the same library
-- **THEN** the grid glides to each size, and the photo in the middle of the screen is within 8 points of its height at every frame
+- **WHEN** ⌘+ is pressed at the third size
+- **THEN** the grid is drawn in that moment as before, and is at the fourth size after a second, and after 0.15 seconds the third has 0.385 and the fourth 0.865 on a Mac, and the third 1 and the fourth 0.214 on an iPad
+
+#### Scenario: less motion
+
+- **WHEN** the system asks for less motion, and the grid is pinched from the third size to 1.2, and then to 1.3
+- **THEN** at 1.2 nothing changes, and at 1.3 the fourth size is drawn over the third with 0.4 after 0.1 seconds and alone after 0.25, both as at rest
+
+### Requirement: BROWSE-14.2 (manual) The zoom of the grid looks like that of Apple Photos
+
+WHEN the size of the thumbnails changes, the app SHALL look as Apple Photos does beside it on the same kind of device, with the held photo at its height at every moment, or, where the end of the grid does not let it stay there, on a straight line to where it will be, and SHALL draw each picture in time, also with 2,000 photos and at the smallest size of a window that fills the screen.
+
+#### Scenario: beside Apple Photos
+
+- **WHEN** a person pinches the grid of both apps slowly, rests halfway, goes on, turns round, and lifts the fingers, on a Mac, an iPhone, and an iPad (`Tests/Manual/browse.md`)
+- **THEN** in both no side is ever empty, no photo jumps, and the photo under the fingers stays under them until the grid is still
+- **AND** ⌘+ and ⌘− look on the Mac like a pinch that somebody else does
+
+#### Scenario: in time
+
+- **WHEN** the library of 2,000 photos is pinched from the smallest size to the largest and back, on a Mac and on an iPhone, each for 10 seconds
+- **THEN** Instruments counts less than 5 milliseconds of hitches in each second
 
 ### Requirement: BROWSE-15.1 At the two smallest sizes a tap on an iPhone zooms in
 
@@ -840,9 +965,9 @@ WHILE the app shows photos of a library whose first refresh has not succeeded ye
 - **THEN** the app goes on to show them and says what is wrong (BROWSE-26.2), and nothing can be changed until the person tries again and the refresh succeeds
 - **AND** the photos stay while it is tried again
 
-### Requirement: BROWSE-51.1 (manual) The photos come soon, and move nothing that a person looks at
+### Requirement: BROWSE-51.2 (manual) The photos come soon, and move nothing that a person looks at
 
-The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let none come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.3 SHALL hold meanwhile.
+The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let no photo and no folder come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.3 SHALL hold meanwhile.
 
 #### Scenario: 30,000 photos that are read for the first time
 
@@ -1168,9 +1293,9 @@ WHILE a library of 30,000 photos is shown, also one in which a folder that is op
 - **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script, `漫畫` is opened and closed in the sidebar, pressed, scrolled, folded, and sorted, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
 - **THEN** each of these shows at most 0.3 seconds after the press, and no picture of the recording stands still for longer than 0.1 seconds while a finger moves
 
-### Requirement: BROWSE-72.1 (manual) The folders stay open and in their place
+### Requirement: BROWSE-72.2 (manual) The folders stay open and in their place
 
-WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the sidebar or the grid is at its very top, SHALL leave that there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height; each as far as can be scrolled.
+WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the sidebar or the grid is at its very top, SHALL leave that there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height, but WHILE the size of the thumbnails changes, the held photo (BROWSE-55.1); each as far as can be scrolled.
 
 #### Scenario: tags that another program writes
 
@@ -1192,6 +1317,11 @@ WHEN a refresh gives a new list, or the folders are sorted another way, the app 
 
 - **WHEN** the grid is scrolled until the title `資料夾` of `漫畫` is right below the bar, the title is pressed twice, and `照片數量` is chosen there
 - **THEN** the title stays where it is each time, with the photos, the cards, and then the folders with the most photos right below it, and `漫畫` is still open in the sidebar
+
+#### Scenario: in the glide of a zoom
+
+- **WHEN** photos of `漫畫` are on the screen, ⌘+ is pressed on a Mac, and `照片數量` is chosen in the menu bar before the grid rests
+- **THEN** the cards are in the new order at once, and the photo nearest to the middle is still where the zoom leads it
 
 ### Requirement: BROWSE-35.3 (manual) What the system gives stays
 

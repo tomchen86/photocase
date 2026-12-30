@@ -84,6 +84,7 @@ struct MainView: View {
             .onChange(of: model.tagForm == nil) { if model.tagForm == nil { renamedLine = nil } }
             .task { model.start() }
             .task { await FileActions.follow(model) }
+            .onChange(of: reducesMotion, initial: true) { model.reducesMotion = reducesMotion }
             #if os(macOS)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     wasAway = true
