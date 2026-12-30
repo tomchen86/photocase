@@ -856,6 +856,8 @@ import SwiftUI
         // Where no photo is seen nothing fades, or the texts would be gone for a moment once the fingers are lifted.
         if model.isZooming, zoom.isOn || !model.isChangingSize { model.advanceZoom(by: seconds) }
         if zoom.isOn || model.isZooming { return drawZoom() }
+        // The step that ended the fade.
+        strengthOfTexts = wantedStrength
         if isPinching || !isReady() { return }
         stopLink()
     }
