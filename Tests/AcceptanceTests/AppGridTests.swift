@@ -118,7 +118,7 @@ import Testing
 
     // MARK: - Thumbnails
 
-    @Test func BROWSE_18_3_showsEachKindOfPhoto() async throws {
+    @Test func BROWSE_18_4_showsEachKindOfPhoto() async throws {
         try folder.image("a.png")
         try folder.image("b.gif", frames: 3)
         try folder.image("c.png", frames: 3)

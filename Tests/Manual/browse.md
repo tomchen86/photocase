@@ -108,7 +108,7 @@ The app has the lines of the folders from its own list and not from the system's
 3. Open three folders, choose another library, and come back: the three are still open. Fold the section `資料夾` and unfold it, press ⌘R, and press ⌃⌘S twice: the same. Start the app again: none is open.
 4. With VoiceOver, each folder is read out with its name and its number, an open one also with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.
 
-## BROWSE-35.3 What the system gives stays
+## BROWSE-35.4 What the system gives stays
 
 With `small`. A screenshot of each:
 
@@ -122,7 +122,7 @@ With `small`. A screenshot of each:
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, of `選集`, the settings, and the messages grows, and none is cut off without a way to read it |
 | Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.5, and for the one at `資料夾` that of `排序資料夾` |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
-| all | put `IMG_00300.gif` on the screen, and record two seconds | it stands still, with its mark `GIF` |
+| all | put `IMG_00300.gif` on the screen, and record two seconds, first as the app is, and then with `播放動圖` on, in the menu right after `以正方形顯示縮圖` (BROWSE-84.1) | it stands still at first, and then plays, both times with its mark `GIF`; it stands still again while two fingers change the size |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
 | all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
 

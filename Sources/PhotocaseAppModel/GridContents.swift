@@ -195,7 +195,7 @@ extension Cell {
 }
 
 extension PhotoItem {
-    /// The title, or the filename of a photo without one (BROWSE-18.3).
+    /// The title, or the filename of a photo without one (BROWSE-18.4).
     var name: String {
         if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
     }

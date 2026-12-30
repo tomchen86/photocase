@@ -487,7 +487,7 @@ WHEN a person uses `倒轉` or `快轉`, the app SHALL go back or on in the vide
 
 ### Requirement: VIEWER-43.1 A video begins again at its end
 
-WHILE `循環播放` is on, as it is at first, the app SHALL play each video on from its start when it comes to its end, and WHILE it is off, SHALL stop it there, with its last picture, and play it from the start when a person plays it on; and WHEN they turn it on or off, SHALL change nothing else in the video, and keep this for every video (BROWSE-3.9).
+WHILE `循環播放` is on, as it is at first, the app SHALL play each video on from its start when it comes to its end, and WHILE it is off, SHALL stop it there, with its last picture, and play it from the start when a person plays it on; and WHEN they turn it on or off, SHALL change nothing else in the video, and keep this for every video (BROWSE-3.10).
 
 #### Scenario: on, and off
 
@@ -500,7 +500,7 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 | Place | Commands |
 |---|---|
-| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.2 offers |
+| above the photo on a Mac | its name (BROWSE-18.4), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.2 offers |
 | beside it on a Mac | `上一張`, `下一張` |
 | below it on a Mac | the row of small pictures |
 | above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |

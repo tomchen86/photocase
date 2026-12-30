@@ -693,7 +693,7 @@ import Testing
             app.model.answer(agree: true)
             #expect(try await app.wait(passing: .zero) { app.model.quits })
         }
-        // Only what the core keeps of the library's own files names photos (BROWSE-3.9).
+        // Only what the core keeps of the library's own files names photos (BROWSE-3.10).
         #expect(app.own.files(holding: "b.jpg").allSatisfy { $0.hasPrefix("library-files/") })
 
         await app.restart()
