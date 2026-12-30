@@ -32,6 +32,20 @@
             #expect(!Package.holds("旅行/2026.12/1.jpg", in: nowhere))
         }
 
+        @Test func restsForAsLongAsARefreshTookAndForAMinuteAtMost() {
+            #expect(FolderChanges.pause(after: .seconds(7)) == .seconds(7))
+            #expect(FolderChanges.pause(after: .seconds(600)) == .seconds(60))
+        }
+
+        /// `/Library/CloudStorage/` is where a Mac has the drives that are not iCloud.
+        @Test func asksOnlyICloudForOtherVersions() {
+            let drive = SystemCloudDrive()
+            let google = "/Users/a/Library/CloudStorage/GoogleDrive-b/_photocase.json"
+            #expect(drive.isOnOtherDrive(URL(fileURLWithPath: google)))
+            let iCloud = "/Users/a/Library/Mobile Documents/com~apple~CloudDocs/_photocase.json"
+            #expect(!drive.isOnOtherDrive(URL(fileURLWithPath: iCloud)))
+        }
+
         @Test func namesTheFolderThatCannotBeWatched() async throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

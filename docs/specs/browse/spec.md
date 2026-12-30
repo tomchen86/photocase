@@ -695,7 +695,7 @@ The app SHALL refresh the open library, one refresh at a time, when an event of 
 | Event | Mac | iPhone and iPad |
 |---|---|---|
 | the library is opened, at the start or by switching | yes | yes |
-| another program or a cloud drive changes a file (PHOTOLIST-30.2) | yes | |
+| another program or a cloud drive changes a file (PHOTOLIST-30.3) | yes | |
 | the app comes to the front | for a library on a network share | yes |
 | `重新整理`, or ⌘R | yes | yes |
 | the grid is pulled down | | yes |
@@ -742,14 +742,14 @@ WHEN a library is opened, the app SHALL show the list of its last refresh until 
 - **THEN** the grid shows the photo only once the fingers are lifted
 - **AND** while restricted photos are hidden, a photo that got a restricted tag meanwhile is gone as soon as the refresh has ended
 
-### Requirement: BROWSE-24.2 What takes long shows that it runs
+### Requirement: BROWSE-24.3 What takes long shows that it runs
 
-WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找照片`, with the number of files that were found so far, and once it knows how many photos there are, `正在更新照片清單` in its place, with the numbers of photos that are done and that there are (PHOTOLIST-29.2). It SHALL show both without a number WHILE `隱藏私密照片` is on. In a library that has no photo list yet, from no device (ADR-0010), it SHALL add to both that the first time takes longer (`第一次會比較久`), until a refresh has succeeded. WHILE a save has run for more than half a second, the app SHALL show `正在儲存`.
+WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找照片`, with the number of files that were found so far, and once it knows how many photos there are, `正在更新照片清單` in its place, with the numbers of photos that are done and that there are (PHOTOLIST-29.2), but before the first and after the last is done, while it reads the tag files, that it reads the tags (`先讀標籤`), or checks them once more (`再核對標籤`), with the number of photos that there are. It SHALL show both without a number WHILE `隱藏私密照片` is on. In a library that has no photo list yet, from no device (ADR-0010), it SHALL add to both that the first time takes longer (`第一次會比較久`), until a refresh has succeeded. WHILE a save has run for more than half a second, the app SHALL show `正在儲存`.
 
 #### Scenario: a refresh
 
 - **WHEN** a refresh of a library with 3 photos runs for 2 seconds, and goes on
-- **THEN** the app shows nothing of it before the 2 seconds are over, then its text with the number 3, and nothing again once it has ended
+- **THEN** the app shows nothing of it before the 2 seconds are over, then its text with the number 3, and no 0, and nothing again once it has ended
 - **AND** while restricted photos are hidden, the text has no number
 
 #### Scenario: a large library that is added
@@ -766,7 +766,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 
 ### Requirement: BROWSE-48.2 One sign that a library is being read
 
-WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. In a narrow window it SHALL say in `選集`, in the place of the cards, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.3 is not there, and only then. In a narrow window it SHALL say in `選集`, in the place of the cards, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.3 SHALL have the system's sign that something runs.
 
 #### Scenario: a library that is added
 
@@ -824,7 +824,7 @@ WHILE the first refresh of a library has run for more than 2 seconds and gives p
 
 ### Requirement: BROWSE-50.3 Nothing is changed before the first refresh has ended
 
-WHILE the app shows photos of a library whose first refresh has not succeeded yet (BROWSE-49.1), it SHALL let nobody change a photo, a folder, a category or a tag, a template, or the settings of the library, SHALL have none of `加入喜好項目`, `從喜好項目中移除`, `設為私密`, and `取消私密` in the menu on a photo, and the commands for them off, and nothing about sets in the menu on a folder, in the place of what BROWSE-20.7, BROWSE-65.1, BROWSE-66.1, EDITING-15.1, and EDITING-19.1 say, and SHALL add to the text of BROWSE-24.2, while that is there, that this works once all is read (`讀完以後才能更改`).
+WHILE the app shows photos of a library whose first refresh has not succeeded yet (BROWSE-49.1), it SHALL let nobody change a photo, a folder, a category or a tag, a template, or the settings of the library, SHALL have none of `加入喜好項目`, `從喜好項目中移除`, `設為私密`, and `取消私密` in the menu on a photo, and the commands for them off, and nothing about sets in the menu on a folder, in the place of what BROWSE-20.7, BROWSE-65.1, BROWSE-66.1, EDITING-15.1, and EDITING-19.1 say, and SHALL add to the text of BROWSE-24.3, while that is there, that this works once all is read (`讀完以後才能更改`).
 
 #### Scenario: while photos come
 

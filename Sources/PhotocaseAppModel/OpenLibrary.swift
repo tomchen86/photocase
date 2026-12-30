@@ -72,7 +72,7 @@ import Synchronization
     private(set) var progress: RefreshProgress?
     /// How many files it has found so far.
     private(set) var filesFound = 0
-    /// Whether no device has ever given the library a photo list (BROWSE-24.2).
+    /// Whether no device has ever given the library a photo list (BROWSE-24.3).
     private(set) var isFirstTime = false
 
     private let surroundings: Surroundings

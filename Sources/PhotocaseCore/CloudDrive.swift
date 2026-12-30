@@ -9,9 +9,8 @@ public struct SystemCloudDrive: CloudDrive {
         // iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
         // be regular files with a logical size and the dataless flag. Neither check opens the file.
         guard hasContents(file) else { return false }
-        // Here a Mac has the drives that are not iCloud. The system takes longer to answer for one of their files than it
-        // takes to open it.
-        if file.path.contains("/Library/CloudStorage/") { return true }
+        // The system takes longer to answer for one of their files than it takes to open it.
+        if isOnOtherDrive(file) { return true }
         do {
             // A URL keeps what it was told before.
             var file = file
@@ -35,6 +34,9 @@ public struct SystemCloudDrive: CloudDrive {
             return isOutside ? hasContents(file) : isDownloaded(file)
         }
     }
+
+    /// Here a Mac has the drives that are not iCloud.
+    func isOnOtherDrive(_ file: URL) -> Bool { file.path.contains("/Library/CloudStorage/") }
 
     private func isOutsideICloud(_ folder: URL) -> Bool {
         var folder = folder
@@ -61,7 +63,10 @@ public struct SystemCloudDrive: CloudDrive {
 
     private static let queue = OperationQueue()
 
+    /// Other drives keep none (ADR-0009). To ask for one of their files takes some milliseconds, and a refresh asks for the
+    /// tag file of every folder, twice.
     public func otherVersions(of file: URL) throws -> [FileVersion] {
+        if isOnOtherDrive(file) { return [] }
         let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? []
         return try conflicts.map { version in
             // Leave unavailable versions unresolved. The same validation as for an invalid file reports them.
