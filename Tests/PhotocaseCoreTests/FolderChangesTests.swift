@@ -1,5 +1,6 @@
 #if os(macOS)
     import Foundation
+    import Synchronization
     import Testing
 
     @testable import PhotocaseCore
@@ -30,6 +31,29 @@
             #expect(Package.holds("旅行/相片圖庫.photoslibrary/originals/1.jpg", in: nowhere))
             #expect(Package.holds("旅行/手稿.rtfd/圖.jpg", in: nowhere))
             #expect(!Package.holds("旅行/2026.12/1.jpg", in: nowhere))
+        }
+
+        @Test func restsForAsLongAsARefreshTookAndForAMinuteAtMost() {
+            #expect(FolderChanges.pause(after: .seconds(7)) == .seconds(7))
+            #expect(FolderChanges.pause(after: .seconds(600)) == .seconds(60))
+        }
+
+        /// `/Library/CloudStorage/` is where a Mac has the drives that are not iCloud. A person can keep a copy of it in
+        /// iCloud Drive.
+        @Test func asksOnlyICloudForOtherVersions() throws {
+            let asked = Mutex<[String]>([])
+            var drive = SystemCloudDrive()
+            drive.conflicts = { file in
+                asked.withLock { $0.append(file.path) }
+                return []
+            }
+            let iCloud = "/Users/a/Library/Mobile Documents/com~apple~CloudDocs"
+            let files = [
+                "/Users/a/Library/CloudStorage/GoogleDrive-b/_photocase.json", iCloud + "/_photocase.json",
+                iCloud + "/Mac/Library/CloudStorage/GoogleDrive-b/_photocase.json", "/Users/a/Pictures/_photocase.json",
+            ]
+            for file in files { #expect(try drive.otherVersions(of: URL(fileURLWithPath: file)).isEmpty) }
+            #expect(asked.withLock { $0 } == Array(files.dropFirst()))
         }
 
         @Test func namesTheFolderThatCannotBeWatched() async throws {

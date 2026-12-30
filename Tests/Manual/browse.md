@@ -216,7 +216,7 @@ On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, i
 10. On the iPad, open a folder and a photo in it, and draw the window narrow and wide again: the photo stays open, and once it is closed, the folder is there, in the narrow window with its page below it. Scroll on by some screens, and draw the window wide: the grid does not go back to the photo that was open. In a window as narrow as it can be, choose `選取`: the cross that ends it is there.
 11. Set the largest text (`xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`): the names on the cards, the titles, and the sections can be read. Read the elements of the screen: each card is one element, with its name and its number, and each section a heading that says whether it is folded.
 
-## A first read shows in `選集` too (BROWSE-24.2)
+## A first read shows in `選集` too (BROWSE-24.3)
 
 The tests check what the app says, not that it is on the screen: on an iPhone the page of `選集` is there without the grid. Make a folder that no device has refreshed, with so many files that the app looks for photos for more than two seconds, and a photo in each of thirty folders:
 

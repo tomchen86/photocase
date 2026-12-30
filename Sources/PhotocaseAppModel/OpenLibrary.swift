@@ -72,7 +72,7 @@ import Synchronization
     private(set) var progress: RefreshProgress?
     /// How many files it has found so far.
     private(set) var filesFound = 0
-    /// Whether no device has ever given the library a photo list (BROWSE-24.2).
+    /// Whether no device has ever given the library a photo list (BROWSE-24.3).
     private(set) var isFirstTime = false
 
     private let surroundings: Surroundings
@@ -1752,6 +1752,7 @@ extension OpenLibrary {
 
 extension RefreshProgress {
     /// Whether the screen hears of it, which need not hear of each of 30,000 photos. It does of the first 100, which are on it
-    /// long before the next one is done (PHOTOLIST-42.1).
-    var isTold: Bool { done == 100 || done.isMultiple(of: max(1, total / 100)) }
+    /// long before the next one is done (PHOTOLIST-42.1), and of the last one, after which it says something else
+    /// (BROWSE-24.3).
+    var isTold: Bool { done == 100 || done == total || done.isMultiple(of: max(1, total / 100)) }
 }
