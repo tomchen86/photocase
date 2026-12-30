@@ -55,21 +55,11 @@ import Synchronization
     /// What a person changed of the photos.
     let changes: PhotoChanges
     private(set) var files = CellFileTable()
-    private var findingAnimations: (thumbnails: ThumbnailTable, task: Task<CellFileTable, Never>)? {
-        didSet { oldValue?.task.cancel() }
-    }
+    private var findingAnimations: Task<CellFileTable, Never>? { didSet { oldValue?.cancel() } }
     var playsAnimated = false {
         didSet {
             findingAnimations = nil
-            guard playsAnimated, !files.hasLooked, let photos, let library else { return }
-            let before = files
-            let task = findAnimations(before.thumbnails, photos.whileShowing.items, in: library)
-            run { [self] in
-                let new = await task.value
-                guard !isLeft, !task.isCancelled, files === before else { return }
-                files = new
-                tell(self, .changed)
-            }
+            findAnimations()
         }
     }
     private(set) var settings: SettingsEditing?
@@ -281,16 +271,21 @@ import Synchronization
 
     // MARK: - Which photos are shown
 
-    /// A new list replaces the whole answer, even when the refresh has only read part of it.
-    private func findAnimations(_ thumbnails: ThumbnailTable, _ photos: [PhotoItem], in library: Library)
-        -> Task<CellFileTable, Never>
-    {
-        if let findingAnimations, findingAnimations.thumbnails === thumbnails { return findingAnimations.task }
+    /// Finds out which animated images of the list are downloaded. No list waits for it: iCloud can take a tenth of a second
+    /// for each file, and a photo that is private now has to go at once.
+    private func findAnimations() {
+        guard playsAnimated, !isLeft, let photos, let library else { return }
+        let before = files
         let task = Task { [drive = surroundings.cloudDrive] in
-            await CellFileTable.looking(thumbnails, for: photos, in: library, drive)
+            await CellFileTable.looking(before.thumbnails, for: photos.whileShowing.items, in: library, drive)
         }
-        findingAnimations = (thumbnails, task)
-        return task
+        findingAnimations = task
+        run { [self] in
+            let new = await task.value
+            guard !isLeft, !task.isCancelled, files === before else { return }
+            files = new
+            tell(self, .changed)
+        }
     }
 
     private var version = 0
@@ -307,17 +302,11 @@ import Synchronization
             let (settled, photos) = await Self.photos(known, waiting, tagList, last: last, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             guard version == self.version else { continue }
-            if files.thumbnails !== knownThumbnails {
-                if playsAnimated, !isLeft, let library {
-                    let task = findAnimations(knownThumbnails, settled.all.items, in: library)
-                    let new = await task.value
-                    guard version == self.version, !task.isCancelled else { continue }
-                    files = new
-                } else {
-                    files = CellFileTable(knownThumbnails)
-                }
-            }
+            let hasOtherFiles = files.thumbnails !== knownThumbnails
+            // Until the drive has answered, what it said for the list before goes on. `mayDraw` does not depend on it.
+            if hasOtherFiles { files = CellFileTable(knownThumbnails, after: playsAnimated ? files : nil) }
             (self.known, self.photos, shownVersion) = (settled, photos, version)
+            if hasOtherFiles { findAnimations() }
             changes.remove { $0.stage == .known }
             // At the same moment, so that no list and no change of a photo has one name while another has the other.
             changes.follow(toFollow, in: last)

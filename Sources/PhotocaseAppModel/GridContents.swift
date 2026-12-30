@@ -254,7 +254,7 @@ struct CellFiles: Sendable {
     var animation: URL?
 }
 
-/// Downloaded animated images belong to one list, including where only part of it has been read.
+/// The thumbnails of a list, and those of its animated images that are downloaded, once somebody has looked.
 final class CellFileTable: Sendable {
     let thumbnails: ThumbnailTable
     private let animations: [PhotoPath: URL]?
@@ -262,6 +262,11 @@ final class CellFileTable: Sendable {
     init(_ thumbnails: ThumbnailTable = ThumbnailTable(), animations: [PhotoPath: URL]? = nil) {
         self.thumbnails = thumbnails
         self.animations = animations
+    }
+
+    /// - Parameter last: What is there until somebody has looked at the files of this list.
+    convenience init(_ thumbnails: ThumbnailTable, after last: CellFileTable?) {
+        self.init(thumbnails, animations: last?.animations)
     }
 
     var hasLooked: Bool { animations != nil }

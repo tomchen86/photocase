@@ -15,7 +15,11 @@ final class Thumbnail: @unchecked Sendable {
     convenience init?(_ picture: CGImage) {
         let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
         self.init(width: picture.width, height: picture.height, space) {
-            $0.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+            let whole = CGRect(x: 0, y: 0, width: picture.width, height: picture.height)
+            // A frame that is transparent has the ground of its thumbnail, which the core makes white.
+            $0.setFillColor(CGColor(gray: 1, alpha: 1))
+            $0.fill(whole)
+            $0.draw(picture, in: whole)
         }
     }
 
