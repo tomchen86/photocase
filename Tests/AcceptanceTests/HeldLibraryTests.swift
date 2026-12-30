@@ -161,6 +161,33 @@ import Testing
         #expect(app.model.activity == nil)
     }
 
+    /// The app does not hear of each of many photos.
+    @Test func BROWSE_24_3_saysThatItChecksTheTagsOfManyPhotosToo() async throws {
+        try folder.makeLibrary()
+        try folder.image("1.png")
+        for number in 2...201 { try folder.copy("1.png", to: "\(number).png") }
+        try await add(folder)
+        try #require(app.photos.count == 201)
+
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        #expect(try await app.wait(seconds: 10) { activityHas("再核對標籤，共 201") }, "\(app.model.activity?.text ?? "-")")
+        await app.letGo()
+    }
+
+    /// The refresh stands still at a new photo, which it does not open before that, since it has a record.
+    @Test func BROWSE_24_3_countsThePhotosInBetween() async throws {
+        try folder.makeLibrary()
+        for name in ["a.png", "b.png"] { try folder.image(name) }
+        try await add(folder)
+        try folder.image("新的.png")
+        try folder.writeTagFile([written("新的.png", ["rating": 3])])
+        app.drive.hold(reading: "/新的.png")
+        app.model.perform(.refresh)
+
+        #expect(try await app.wait(seconds: 10) { activityHas("正在更新照片清單：2／3") }, "\(app.model.activity?.text ?? "-")")
+        await app.letGo()
+    }
+
     /// The refresh stands still at a new photo that it opens for its tags, before it counts the first one.
     @Test func BROWSE_24_3_saysThatItReadsTheTagsBeforeItCounts() async throws {
         try folder.makeLibrary()

@@ -3,6 +3,9 @@ import Synchronization
 
 /// The system's answers: iCloud Drive's unresolved conflict versions, and whether a file is downloaded.
 public struct SystemCloudDrive: CloudDrive {
+    /// Whom it asks for conflict versions. A test gives another one, since only iCloud Drive makes any.
+    var conflicts: @Sendable (URL) -> [NSFileVersion]? = { NSFileVersion.unresolvedConflictVersionsOfItem(at: $0) }
+
     public init() {}
 
     public func isDownloaded(_ file: URL) -> Bool {
@@ -35,8 +38,10 @@ public struct SystemCloudDrive: CloudDrive {
         }
     }
 
-    /// Here a Mac has the drives that are not iCloud.
-    func isOnOtherDrive(_ file: URL) -> Bool { file.path.contains("/Library/CloudStorage/") }
+    /// Here a Mac has the drives that are not iCloud. A person can keep a copy of such a folder in iCloud Drive.
+    private func isOnOtherDrive(_ file: URL) -> Bool {
+        file.path.contains("/Library/CloudStorage/") && !file.path.contains("/Mobile Documents/")
+    }
 
     private func isOutsideICloud(_ folder: URL) -> Bool {
         var folder = folder
@@ -63,12 +68,12 @@ public struct SystemCloudDrive: CloudDrive {
 
     private static let queue = OperationQueue()
 
-    /// Other drives keep none (ADR-0009). To ask for one of their files takes some milliseconds, and a refresh asks for the
-    /// tag file of every folder, twice.
+    /// Google Drive keeps none (ADR-0009), and the File Provider framework, by which every drive in that place works, has the
+    /// drive settle a conflict and gives it no way to tell of a version. To ask for one of their files takes some
+    /// milliseconds, and a refresh asks for the tag file of every folder, twice.
     public func otherVersions(of file: URL) throws -> [FileVersion] {
         if isOnOtherDrive(file) { return [] }
-        let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? []
-        return try conflicts.map { version in
+        return try (conflicts(file) ?? []).map { version in
             // Leave unavailable versions unresolved. The same validation as for an invalid file reports them.
             let local = version.hasLocalContents && isDownloaded(version.url)
             let contents = local ? try? Data(contentsOf: version.url) : nil

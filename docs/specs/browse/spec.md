@@ -744,12 +744,14 @@ WHEN a library is opened, the app SHALL show the list of its last refresh until 
 
 ### Requirement: BROWSE-24.3 What takes long shows that it runs
 
-WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找照片`, with the number of files that were found so far, and once it knows how many photos there are, `正在更新照片清單` in its place, with the numbers of photos that are done and that there are (PHOTOLIST-29.2), but before the first and after the last is done, while it reads the tag files, that it reads the tags (`先讀標籤`), or checks them once more (`再核對標籤`), with the number of photos that there are. It SHALL show both without a number WHILE `隱藏私密照片` is on. In a library that has no photo list yet, from no device (ADR-0010), it SHALL add to both that the first time takes longer (`第一次會比較久`), until a refresh has succeeded. WHILE a save has run for more than half a second, the app SHALL show `正在儲存`.
+WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找照片`, with the number of files that were found so far, and once it knows how many photos there are, `正在更新照片清單` in its place, with the numbers of photos that are done and that there are (PHOTOLIST-29.2), but before the first and after the last is done, while it reads the tag files, that it reads the tags (`先讀標籤`), or checks them once more (`再核對標籤`), with the number of photos that there are. It SHALL show both without a number, and without these words, WHILE `隱藏私密照片` is on. In a library that has no photo list yet, from no device (ADR-0010), it SHALL add to both that the first time takes longer (`第一次會比較久`), until a refresh has succeeded. WHILE a save has run for more than half a second, the app SHALL show `正在儲存`.
 
 #### Scenario: a refresh
 
 - **WHEN** a refresh of a library with 3 photos runs for 2 seconds, and goes on
 - **THEN** the app shows nothing of it before the 2 seconds are over, then its text with the number 3, and no 0, and nothing again once it has ended
+- **AND** where it goes on only after two photos are done, the text has the numbers 2 and 3
+- **AND** in a library with 201 photos, the app says that it checks the tags once more, with the number 201, once the last one is done
 - **AND** while restricted photos are hidden, the text has no number
 
 #### Scenario: a large library that is added

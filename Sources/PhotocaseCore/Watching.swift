@@ -44,7 +44,8 @@
             var library = self
             while !Task.isCancelled {
                 changes.forget()
-                let begin = ContinuousClock.now
+                // This clock stands still while the Mac sleeps.
+                let begin = SuspendingClock.now
                 var missing: String?
                 do {
                     let refreshed = try await library.refreshed(progress: progress, found: found, early: early)
@@ -57,10 +58,10 @@
                 }
                 let lookout = missing.map { library.lookOut(for: $0, telling: changes) }
                 defer { lookout?.cancel() }
-                // For a file that was missing nothing waits longer than for the file.
-                let end = ContinuousClock.now
-                let next = missing == nil ? end + FolderChanges.pause(after: end - begin) : end
-                guard await changes.haveSettled(notBefore: next) else { return }
+                // Only while somebody is at work in the folder, and for a file that was missing nothing waits longer than for it.
+                let rests = missing == nil && changes.hasAny
+                let rest = rests ? FolderChanges.pause(after: SuspendingClock.now - begin) : .zero
+                guard await changes.haveSettled(notBefore: .now + rest) else { return }
             }
         }
 
@@ -104,6 +105,9 @@
 
         /// Forgets the changes so far. The refresh that starts now finds them.
         func forget() { latest.time.withLock { $0 = nil } }
+
+        /// Whether one came since.
+        var hasAny: Bool { latest.time.withLock { $0 != nil } }
 
         /// Waits for a change, then until a burst of them is over, and at least until `next`. Returns false when the task is
         /// cancelled.

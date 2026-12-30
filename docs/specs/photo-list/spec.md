@@ -812,7 +812,7 @@ WHILE a refresh runs, the core SHALL report how many files it has found so far o
 
 ### Requirement: PHOTOLIST-30.3 A watched library is refreshed when its files change
 
-WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.3), whether or not the system tells of that as a change, also after a refresh that failed, which it reports. After the end of a refresh, the core SHALL rest for as long as that refresh took, but for a minute at most, and SHALL start the next one, for a change that came by then, within 5 seconds of the end of that rest, so that it does not refresh all the time while another program works on a large library for an hour. It SHALL NOT rest where the last refresh failed for want of a file, or went without a photo list that is not downloaded (PHOTOLIST-32.3).
+WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.3), whether or not the system tells of that as a change, or, where the core rests then or after the refresh that runs then, within 5 seconds of the end of that rest, also after a refresh that failed, which it reports. After the end of a refresh during which such a change came, the core SHALL rest for as long as that refresh took, without the time that the Mac slept, but for a minute at most, so that it does not refresh all the time while another program works on a large library for an hour. It SHALL NOT rest where the last refresh failed for want of a file that is not downloaded, or went without a photo list that is not (PHOTOLIST-32.3).
 
 #### Scenario: files are added, removed, moved, renamed, and changed
 
@@ -846,8 +846,13 @@ WHILE a library is watched on a Mac, the core SHALL refresh it once at the start
 
 #### Scenario: a change long before a refresh ends
 
-- **WHEN** a library is watched, and another program adds `晚到.png` more than 5 seconds before the refresh at the start ends
-- **THEN** that refresh ends and gives its list, and the next one, which lists `晚到.png`, starts once as much time again has gone by as that one took, and less than 5 seconds after that
+- **WHEN** a library is watched, and another program adds `晚到.png` more than 5 seconds before the refresh at the start ends, and `更晚.png` right after its end
+- **THEN** that refresh ends and gives its list, and the next one, which lists both, starts once as much time again has gone by as that one took, and less than 5 seconds after that
+
+#### Scenario: a change after a refresh during which nothing came
+
+- **WHEN** a library is watched whose refresh at the start takes 6 seconds, and another program adds a photo right after its end
+- **THEN** the core gives the library with the new photo less than 5 seconds after that change
 
 #### Scenario: a refresh that fails
 
@@ -858,6 +863,7 @@ WHILE a library is watched on a Mac, the core SHALL refresh it once at the start
 
 - **WHEN** a library is watched whose settings, tag list, tag file in `旅行`, or log of the `iPhone` is not downloaded and cannot be read, so that the refresh at the start fails, and the cloud drive then brings the file, which the system does not tell of
 - **THEN** the core reports that file as not downloaded, and gives the library less than 5 seconds after the file came
+- **AND** it is the same where that refresh took 6 seconds before it failed
 
 ### Requirement: PHOTOLIST-31.2 Changes that come together cause one refresh
 

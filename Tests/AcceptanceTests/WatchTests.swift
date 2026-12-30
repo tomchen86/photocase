@@ -1,5 +1,6 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 /// Noticing changes on a Mac. Every change that has to be noticed is made by another program (`otherProgram`).
@@ -210,6 +211,41 @@ import Testing
         #expect(best < 100)
     }
 
+    /// The refresh at the start takes longer than the five seconds before it fails, and the file comes right after it. Up to
+    /// three libraries are watched, as above.
+    @Test func PHOTOLIST_30_3_doesNotRestAfterARefreshThatFailedForWantOfAFile() async throws {
+        var best = Duration.seconds(60)
+        for _ in 1...3 where best >= .seconds(5) {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
+            let drive = TestCloudDrive(folder)
+            let library = try folder.library(in: drive)
+            drive.setNotDownloaded([settingsFile])
+            try folder.setReadable(settingsFile, false)
+            let timesAsked = Mutex(0)
+            drive.whenAskedFor = { file in
+                guard file == settingsFile else { return }
+                let isFirst = timesAsked.withLock { times in
+                    times += 1
+                    return times == 1
+                }
+                if isFirst { Thread.sleep(forTimeInterval: 6) }
+            }
+            let log = WatchLog(library)
+            try #require(try await log.wait { !$0.results.isEmpty })
+            #expect(log.refreshes.isEmpty)
+            let end = ContinuousClock.now
+
+            try folder.setReadable(settingsFile, true)
+            drive.setNotDownloaded([])
+            try #require(try await log.wait { !$0.refreshes.isEmpty })
+            best = min(best, .now - end)
+        }
+
+        #expect(best < .seconds(5))
+    }
+
     /// A Mac that has only heard of a newer photo list goes by its own meanwhile. The system does not tell the core that the
     /// other one comes. Up to three libraries are watched, as above.
     @Test func PHOTOLIST_32_3_refreshesOnceTheNewerListHasCome() async throws {
@@ -264,7 +300,8 @@ import Testing
     }
 
     /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change, and the core
-    /// rests for as long after it. Up to three libraries are watched one after another, so that a machine that is slow for a moment does not fail it.
+    /// rests for as long after it, also where another change comes meanwhile. Up to three libraries are watched one after
+    /// another, so that a machine that is slow for a moment does not fail it.
     @Test func PHOTOLIST_30_3_restsAfterARefreshForAsLongAsThatTook() async throws {
         try outside.image("new.png", .blue)
         let photo = outside.url.appendingPathComponent("new.png").path
@@ -280,14 +317,42 @@ import Testing
                 try? otherProgram(in: url, #"cp "$1" 晚到.png; sleep 6"#, [photo])
             }
 
+            try #require(try await log.wait { !$0.refreshes.isEmpty })
+            try otherProgram(in: folder.url, #"cp "$1" 更晚.png"#, [photo])
             try #require(try await log.wait { $0.refreshes.count > 1 })
             #expect(log.refreshes[0].report.list.paths == ["a.png"])
-            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png"])
+            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png", "更晚.png"])
             // The first refresh ends after its last step, and the second starts before its first one.
             try #require(steps.steps.prefix(3).map(\.done) == [0, 1, 0])
             let rest = steps.times[2] - steps.times[1] - (steps.times[1] - steps.times[0])
             #expect(rest >= .zero)
             best = min(best, rest)
+        }
+
+        #expect(best < .seconds(5))
+    }
+
+    /// The refresh at the start takes longer than the five seconds, and the photo comes right after it. Up to three libraries
+    /// are watched, as above.
+    @Test func PHOTOLIST_30_3_doesNotRestWhereNothingCameDuringTheRefresh() async throws {
+        try outside.image("new.png", .blue)
+
+        var best = Duration.seconds(60)
+        for _ in 1...3 where best >= .seconds(5) {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            let steps = ProgressLog()
+            let log = WatchLog(try folder.library()) { step in
+                steps.add(step)
+                if steps.steps.count == 1 { Thread.sleep(forTimeInterval: 6) }
+            }
+            try #require(try await log.wait { !$0.refreshes.isEmpty })
+            try #require(steps.times[1] - steps.times[0] >= .seconds(6))
+
+            try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
+            let change = ContinuousClock.now
+            try #require(try await log.wait { $0.refreshes.count > 1 })
+            best = min(best, .now - change)
         }
 
         #expect(best < .seconds(5))
